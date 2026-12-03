@@ -1,0 +1,142 @@
+TURNI
+=====
+
+Programma per calcolare i turni. Funziona su qualsiasi PC Windows a 64 bit senza installare
+niente: copia TUTTA la cartella (Turni.exe da solo non basta, servono i file in _internal).
+
+COME SI USA
+Doppio clic su Turni.exe: si apre la finestra del programma.
+
+  1. Richieste    "Prepara / aggiorna le richieste"  -> crea Richieste.xlsx per il periodo scelto
+                  "Apri le richieste (Excel)"
+                  "Importa assenze dal vecchio file..." -> scegli il vecchio Excel con le macro
+  2. Calcolo      "CALCOLA I TURNI" -> crea Turni.xlsx e lo apre (qualche minuto, con la barra
+                  di avanzamento in basso)
+                  "Apri i turni calcolati (Excel)"
+  3. Salva un mese a parte
+                  scegli il mese nell'elenco e "Salva il mese e aprilo": crea
+                  Mesi\Turni Gennaio 2027.xlsx (solo quel mese, con conteggi e totali)
+  Impostazioni    "Periodo, persone, regole..." -> cambia periodo, nomi, gruppo A, notti, lunghe,
+                  ore, giorni chiusi, feste in piu (es. "29-06 Patrono"), file dell'anno prima
+                  (controlla i valori prima di salvarli)
+Nel riquadro "Messaggi" il programma scrive cosa sta facendo, gli avvisi e gli errori (in rosso).
+
+Passi:
+  a) La prima volta apri "Periodo, persone, regole..." e controlla periodo e nomi.
+  b) "Prepara le richieste", poi "Apri le richieste": in Richieste.xlsx scrivi SOLO quello che decidi tu
+        F = ferie      104 = permesso legge 104      VMI = visita medica
+        oppure un turno fisso: M, P, S (notte), MP (lunga)   (c'e il menu a tendina nelle celle)
+        oppure SE POSSIBILE: M?, P?, S?, MP? (preferirebbe quel turno), R? (preferirebbe il riposo)
+     Le celle vuote le riempie il programma. Salva e chiudi Excel.
+  c) "CALCOLA I TURNI": calcola e apre Turni.xlsx.
+     Per cambiare qualcosa modifica Richieste.xlsx e ricalcola (non modificare Turni.xlsx).
+     Il risultato del calcolo di prima resta in Turni_precedente.xlsx.
+     Con le stesse richieste e impostazioni il risultato e sempre lo stesso.
+
+Primo avvio su un PC nuovo: Windows puo dire "Windows ha protetto il PC" perche Turni.exe
+non e firmato. Clicca "Ulteriori informazioni" e poi "Esegui comunque".
+
+IMPOSTAZIONI (si cambiano dalla finestra; sono salvate in config.json)
+  "inizio", "fine"            periodo da calcolare, es. "2026-12" e "2027-12"
+  "persone"                   i nomi; le prime "gruppo_A" persone sono il gruppo A, le altre il gruppo B
+                              (il gruppo A si divide a meta: A-1 la prima meta, A-2 la seconda)
+  "gruppo_A"                  quante persone sono nel gruppo A
+  "ore"                       ore di M, P, S, MP
+  "mattine_al_giorno", "pomeriggi_al_giorno", "notti_al_giorno"
+                              quanti turni servono ogni giorno (5, 5, 2)
+  "giorni_notte"              giorni con le notti, es. ["lun", "mer", "ven"]
+  "lunghe_al_mese_gruppo_A"   lunghe al mese per il gruppo A (2)
+  "max_notti_al_mese"         notti massime al mese a persona (2)
+  "giorni_chiusi"             giorni senza turni ogni anno, es. ["01-01", "25-12"]
+  "feste_extra"               feste in piu, es. [{"data": "29-06", "nome": "Santi Pietro e Paolo"}]
+  "file_mesi_precedenti"      per l'anno nuovo: il Turni.xlsx dell'anno prima (vedi sotto)
+  "secondi_per_mese"          tempo di calcolo per mese (20 = circa 5 minuti per 13 mesi)
+
+ANNO NUOVO
+  Rinomina il vecchio Turni.xlsx (es. Turni_2027.xlsx), scrivi quel nome in
+  "File dell'anno prima" (Impostazioni), cambia primo e ultimo mese e rifai i passi b) e c).
+  Cosi il nuovo periodo continua dai giorni di fine anno (notte -> pomeriggio, settimane a cavallo).
+
+REGOLE
+  (i numeri delle regole 2 e 3 si cambiano in Impostazioni: "Mattine / Pomeriggi / Notti al giorno"
+   e "Giorni delle notti")
+  1. Si lavora dal lunedi al sabato; domeniche e giorni chiusi senza turni; nei festivi si lavora.
+  2. Ogni giorno 5 mattine (M) e 5 pomeriggi (P); la lunga (MP) vale mattina + pomeriggio.
+  3. Notte (S) solo lunedi, mercoledi e venerdi: 2 persone.
+  4. Dopo la notte il pomeriggio.
+  5. Mai lo stesso turno (M o P) in due giorni consecutivi.
+  6. Al massimo 2 notti al mese a persona.
+  7. Gruppo A sempre in turno: notti e 2 lunghe al mese e devono essere a settimane alterne
+     (la stessa persona non fa lunghe in due settimane di fila, ne notti in due settimane di fila).
+     Le notti (S) del gruppo A sono 2 al mese a persona, in due settimane diverse e non di fila:
+     e la regola PRIORITARIA (viene prima di tutte le altre; meno di 2 solo se ci sono assenze).
+  8. Gruppo B solo gli avanzi (le notti che il gruppo A non puo fare; lunghe solo se servono).
+  9. Lunga e notte mai nella stessa settimana; al massimo una lunga a settimana.
+ 10. Ore e notti pareggiate sull'anno dentro ogni gruppo.
+ 11. Assenze (F, 104, VMI) solo a mano: non contano nelle ore e non si recuperano.
+ 12. Le richieste scritte a mano sono sempre rispettate; se vanno contro una regola,
+     in Turni.xlsx la cella e in rosso scuro con scritta gialla e il foglio Avvisi spiega il problema.
+ 13. Ogni persona del gruppo A se il lunedì ha il turno di mattina il sabato della stessa settimana deve avere il turno di pomeriggio, se il lunedì ha il turno di pomeriggio il sabato della stessa settimana ha il turno di mattina.
+ 14. Ogni persona del gruppo A non deve avere la lunga di sabato o festivi.
+ 15. Il gruppo A e diviso in due sottogruppi: A-1 (persone 1-5) e A-2 (persone 6-10). Ogni giorno
+     chi del sottogruppo fa mattina o pomeriggio fa lo stesso turno dei compagni (tutti M o tutti P). La regola non vale
+     per le lunghe (MP) e le notti (S), che restano invariate, ne per assenze e turni scritti a mano.
+ 16. Mansioni blu, verde e arancione: nei sottogruppi A-1 e A-2, tra chi fa lo stesso turno
+     (mattina o pomeriggio), ogni giorno c'e UNA persona blu, UNA verde e UNA arancione; gli altri
+     (con il sottogruppo al completo, 2 su 5) hanno mansione libera.
+     La mansione gira su tutti e 5, un passo per ogni giorno lavorato:
+     blu -> verde -> arancione -> libera -> libera -> blu ...
+     Il calcolo cerca di avere sempre almeno 3 persone del sottogruppo nello stesso turno; se non
+     ci riesce (troppe assenze) il giorno e elencato nel foglio Avvisi.
+     Lunghe, notti, assenze e gruppo B non hanno mansione.
+     In Turni.xlsx la mansione e il colore della cella (libera = bianca); nel Riepilogo quante volte ciascuno.
+ 17. Richieste SE POSSIBILE: M?, P?, S?, MP? (preferirebbe quel turno) e R? (preferirebbe il riposo).
+     Il calcolo le accontenta quando non vanno contro le regole 1-16 (in Richieste.xlsx sono in
+     grigio corsivo). Nel foglio Avvisi: quante sono state accontentate e quali no.
+     Un riposo chiesto con R? NON e un'assenza: le ore vengono pareggiate nei giorni seguenti
+     (per un riposo che non si recupera scrivi F).
+
+Turni.xlsx contiene: un foglio per mese (celle bianche o colorate con la mansione; in rosso domeniche,
+giorni chiusi e date dei festivi;
+conteggi del giorno, totali per persona, pronto da stampare), "Riepilogo" per ogni anno e "Avvisi".
+
+CONTROLLI
+  Alla fine del calcolo un controllo indipendente rilegge i turni e verifica ogni regola, comprese
+  le mansioni della regola 16 (un blu, un verde e un arancione per sottogruppo e turno, nessuna
+  mansione a chi non fa M o P del gruppo A). Se qualcosa non va la cella e in rosso scuro con
+  scritta gialla e il foglio Avvisi dice cosa.
+  Nel Riepilogo la riga "Ore per il pareggio" conta ogni assenza come una mattina, come fa il calcolo:
+  la "Differenza di ore" e calcolata su questa riga e dice chi ha piu ore e chi meno.
+  Nel foglio Avvisi la parte "Pareggio" riporta, per ogni gruppo, la differenza di ore e di notti
+  e quante volte ciascuno ha fatto ogni mansione.
+  Se in un giorno manca un turno, l'avviso spiega PERCHE: quanti presenti, chi e assente, chi e di
+  notte, chi deve fare il pomeriggio dopo la notte, i turni scritti a mano.
+  Se un mese e impossibile, il programma elenca le richieste scritte a mano che INSIEME vanno contro
+  le regole: basta cambiarne una.
+
+SE QUALCOSA NON VA
+  - File aperto in Excel: il programma lo dice; chiudilo e riprova
+    (se e aperto Turni.xlsx il risultato viene salvato con un altro nome).
+  - Errore in config.json: il programma dice quale voce correggere.
+  - Richieste fuori dal nuovo periodo: prima di toglierle ne fa una copia Richieste_backup_....xlsx.
+  - Nomi cambiati o persone spostate: le richieste restano alla persona giusta (si cercano
+    per nome); poi usa "Prepara / aggiorna le richieste" per aggiornare le colonne.
+  - Se un mese e difficile il programma riprova da solo con piu tempo (2 e poi 4 volte).
+  - Chiudendo la finestra durante il calcolo il programma chiede conferma; i file gia
+    salvati non si rovinano.
+  - Errore imprevisto: i dettagli sono in errori.log.
+
+CARTELLA
+  Turni.exe, _internal   il programma (non toccare _internal)
+  config.json            impostazioni
+  Richieste.xlsx         le tue richieste
+  Turni.xlsx             il risultato (tutti i mesi)
+  Turni_precedente.xlsx  il risultato del calcolo di prima (si sostituisce a ogni calcolo)
+  Mesi                   i mesi salvati a parte (si crea la prima volta)
+  sorgenti               il codice Python e "Crea Turni.exe.bat" per rifare l'exe dopo una modifica
+                         (sorgenti\upx\upx.exe comprime le DLL: senza, il programma occupa circa
+                         107 MB invece di 55; se un antivirus segnala Turni.exe, togli la cartella
+                         upx e rifai l'exe)
+
+CODICI DELLE VERSIONI PRECEDENTI
+  Nei file vecchi N, L e V vengono letti come S, MP e VMI.

@@ -1,0 +1,20 @@
+# Si rifanno dai sorgenti con "sorgenti\Crea Turni.exe.bat"
+/Turni.exe
+/_internal/
+
+# Risultati del calcolo: cambiano a ogni calcolo
+/Turni.xlsx
+/Turni_precedente.xlsx
+/Turni_*.xlsx
+/Richieste_backup_*.xlsx
+/Mesi/
+errori.log
+
+# File temporanei di Python ed Excel
+__pycache__/
+*.pyc
+~$*
+
+# Dati personali: si creano sul PC di chi usa il programma
+config.json
+Richieste.xlsx

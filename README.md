@@ -29,4 +29,9 @@ Per creare l'eseguibile: `sorgenti\Crea Turni.exe.bat` (richiede `pyinstaller`).
 
 ## Licenza
 
-MIT: vedi [LICENSE](LICENSE).
+[PolyForm Noncommercial 1.0.0](LICENSE): puoi guardare, usare e modificare il codice per scopi
+personali, di studio o non commerciali. **L'uso commerciale (vendere il programma o usarlo in un
+prodotto o servizio a pagamento) non è permesso** senza il consenso scritto dell'autore:
+contattami tramite GitHub ([painkyller](https://github.com/painkyller)).
+
+Le librerie usate restano sotto le loro licenze.

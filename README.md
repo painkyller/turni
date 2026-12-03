@@ -26,3 +26,7 @@ Al primo avvio viene creato `config.json` con persone e impostazioni di esempio,
 Per creare l'eseguibile: `sorgenti\Crea Turni.exe.bat` (richiede `pyinstaller`).
 
 `sorgenti/upx/upx.exe` è [UPX](https://upx.github.io/), distribuito con la sua licenza (`sorgenti/upx/LICENSE`).
+
+## Licenza
+
+MIT: vedi [LICENSE](LICENSE).

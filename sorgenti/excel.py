@@ -11,6 +11,8 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from excel_aperti import chiudi_in_excel
+
 from calendario import MESI, nome_foglio
 from regole import ASSENZE, CODICI, DESIDERI, NOMI_SOTTOGRUPPI, PS, TURNI, VECCHI_CODICI, lunga, notte, squadre_A, voluti
 
@@ -86,6 +88,7 @@ def _salva(wb, percorso):
     """Salva prima in un file a parte e poi lo mette al posto giusto: se il programma si chiude
     a metà salvataggio, il file vecchio resta intatto."""
     tmp = percorso[:-5] + "_in_salvataggio.xlsx"
+    chiudi_in_excel(percorso)
     try:
         wb.save(tmp)
         os.replace(tmp, percorso)

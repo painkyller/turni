@@ -46,7 +46,8 @@ Passi:
              notte, conta nelle lunghe e nelle notti del mese, il giorno dopo pomeriggio, nessun'altra
              lunga o notte nella stessa settimana, settimane alterne per lunghe e notti.
         oppure SE POSSIBILE: M?, P?, S?, MP? (preferirebbe quel turno), R? (preferirebbe il riposo)
-     Le celle vuote le riempie il programma. Salva e chiudi Excel.
+     Le celle vuote le riempie il programma. Se lasci il file aperto in Excel,
+     il programma lo salva e lo chiude da solo quando calcola o salva.
      Se i turni sono gia calcolati, nelle celle libere li vedi in GRIGIO: sono solo da guardare e non
      contano come richieste. Se scrivi sopra a una cella grigia un codice diverso, la cella torna bianca
      e diventa una richiesta. (Il grigio si aggiorna dopo ogni calcolo, con "Prepara" e con "Apri le richieste".)
@@ -242,7 +243,8 @@ CONTROLLI
   le regole: basta cambiarne una.
 
 SE QUALCOSA NON VA
-  - File aperto in Excel: il programma lo dice; chiudilo e riprova
+  - File aperto in Excel: il programma lo salva e lo chiude da solo; se non ci riesce
+    (es. stai scrivendo in una cella) te lo dice: chiudilo e riprova
     (se e aperto Turni.xlsx il risultato viene salvato con un altro nome).
   - Errore in config.json: il programma dice quale voce correggere.
   - Richieste fuori dal nuovo periodo: prima di toglierle ne fa una copia Richieste_backup_....xlsx.

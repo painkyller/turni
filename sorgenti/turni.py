@@ -17,6 +17,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 from calendario import MESI, MESI_BREVI, Calendario, nome_foglio
+from excel_aperti import chiudi_in_excel
 from excel import (importa_vecchio_file, leggi_griglia, leggi_mesi_precedenti, leggi_richieste, leggi_totali_anno,
                    mesi_calcolati, richieste_perse, riga_calcolo, salva_mese, scrivi_richieste, scrivi_turni)
 import pazienti
@@ -100,7 +101,7 @@ def aggiorna_promemoria():
     cfg, cal = prepara()
     file_r = percorso(cfg["file_richieste"])
     try:
-        _chiusi_in_excel(file_r)
+        _chiusi_in_excel(file_r, chiudi=False)
     except ErroreUtente:
         return
     fissi, _ = leggi_richieste(file_r, cal, cfg["persone"])
@@ -197,6 +198,7 @@ def _scrivi_turni_con_copia(file_t, cal, cfg, griglia, fissi, rosse, avvisi, man
     si salva con un altro nome. -> file scritto"""
     if os.path.exists(file_t):
         precedente = file_t[:-5] + "_precedente.xlsx"
+        chiudi_in_excel(file_t, precedente)
         try:
             shutil.copy2(file_t, precedente)
         except OSError:
@@ -246,8 +248,11 @@ def fissi_con_modifiche(richieste, modifiche):
     return fissi, desideri
 
 
-def _chiusi_in_excel(*files):
-    """Prima di scrivere: nessuno dei file deve essere aperto in Excel."""
+def _chiusi_in_excel(*files, chiudi=True):
+    """Prima di scrivere: i file aperti in Excel si salvano e si chiudono da soli
+    (chiudi=False: si controlla soltanto)."""
+    if chiudi:
+        chiudi_in_excel(*files)
     for f in files:
         if os.path.exists(f):
             try:
@@ -396,6 +401,7 @@ def comando_calcola(apri=False, da_zero=False, mese=None, stabile=False):
     file_r = percorso(cfg["file_richieste"])
     if not os.path.exists(file_r):
         _salva_richieste(cfg, cal, {})
+    chiudi_in_excel(file_r, percorso(cfg["file_turni"]))   # aperti in Excel: salvati (così vale quello scritto) e chiusi
     richieste, avvisi_rich = leggi_richieste(file_r, cal, persone)
     # regola 17: i desideri (M?, P?, S?, MP?, R?) sono "se possibile", gli altri codici sono obbligatori
     desideri = {k: c for k, c in richieste.items() if c in DESIDERI}

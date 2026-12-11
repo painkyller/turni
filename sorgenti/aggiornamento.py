@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-VERSIONE = "2.1.1"
+VERSIONE = "2.1.2"
 INDIRIZZO = "https://api.github.com/repos/painkyller/turni/releases/latest"
 ALLEGATO = "Turni.zip"
 _SENZA_FINESTRA = 0x08000000          # CREATE_NO_WINDOW: curl non apre la finestra nera

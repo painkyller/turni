@@ -30,7 +30,7 @@ GUIDA = {
                             "tenendo quello che hai già scritto; nelle celle libere mette in grigio i turni già calcolati.",
     "Apri le richieste": "Apre Richieste.xlsx: scrivi SOLO quello che decidi tu. F ferie, 104 permesso, VMI visita "
                          "medica, un turno fisso M, P, S (notte), MP (lunga), PS (lunga col serale, solo a mano), "
-                         "oppure \"se possibile\" M?, P?, S?, MP?, R? (riposo). Poi salva e chiudi Excel.",
+                         "oppure \"se possibile\" M?, P?, S?, MP?, R? (riposo). Se resta aperto in Excel, il programma lo salva e lo chiude da solo.",
     "Importa assenze": "Prende ferie, permessi, visite e turni in grassetto dal vecchio Excel con le macro e li mette "
                        "in Richieste.xlsx.",
     "CALCOLA I TURNI": "Calcola i turni di tutto il periodo rispettando regole e richieste, crea Turni.xlsx e lo "
@@ -81,7 +81,7 @@ COME_SI_USA = f"""
 <h3 style='color:{stile.VERDE}'>I passi di ogni mese</h3>
 <ol>
 <li><b>Prepara le richieste</b> e <b>Apri le richieste</b>: in Excel scrivi solo quello che decidi tu (ferie F,
-permessi 104, visite VMI, turni fissi, oppure "se possibile" M? P? S? MP? R?). Salva e chiudi Excel.</li>
+permessi 104, visite VMI, turni fissi, oppure "se possibile" M? P? S? MP? R?). Se lasci il file aperto, il programma lo salva e lo chiude da solo quando lavora.</li>
 <li><b>CALCOLA I TURNI</b>: il programma calcola tutto il periodo rispettando regole e richieste.</li>
 <li>Controlla e ritocca a mano nella pagina <b>Modifica i turni</b>, poi <b>Salva</b>.</li>
 <li><b>Salva il mese</b> per stamparlo, <b>Calendari per il telefono</b> per mandare a ognuno i suoi turni.</li>
@@ -533,7 +533,7 @@ class Finestra(QMainWindow):
         n = (cfg["_fine"][0] - cfg["_inizio"][0]) * 12 + cfg["_fine"][1] - cfg["_inizio"][1] + 1
         minuti = n * cfg["secondi_per_mese"] * 3 // 120 + 1
         if not stile.domanda(self, f"Calcolo di {n} mesi: al massimo circa {minuti} minuti (i mesi che non cambiano "
-                                   "si riprendono dal calcolo precedente).\nPrima salva e chiudi Richieste.xlsx. Continuo?",
+                                   "si riprendono dal calcolo precedente).\nI file aperti in Excel vengono salvati e chiusi. Continuo?",
                              si="Calcola", no="Annulla"):
             return
         self.mesi_totali, self.mesi_fatti = n, 0
@@ -570,7 +570,7 @@ class Finestra(QMainWindow):
                            "così chi ha già i turni del mese li ritrova quasi tutti uguali. Senza la spunta il mese si "
                            "ricalcola liberamente (ore e notti più pareggiate, ma più turni diversi).")
         v.addWidget(stabile)
-        v.addWidget(QLabel("Gli altri mesi restano come sono. Prima salva e chiudi Richieste.xlsx.", objectName="nota"))
+        v.addWidget(QLabel("Gli altri mesi restano come sono. I file aperti in Excel vengono salvati e chiusi.", objectName="nota"))
         bt = QHBoxLayout()
         bt.addStretch()
         bt.addWidget(QPushButton("Annulla", clicked=d.reject))

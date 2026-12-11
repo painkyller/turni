@@ -1,5 +1,5 @@
 """Turni - colori, foglio di stile Qt e pezzi grafici comuni (intestazioni colorate, pillole, schede, domande)."""
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QStyle, QStyledItemDelegate,
                                QVBoxLayout)
@@ -25,6 +25,12 @@ OK_T = "#2e7d32"
 PILLOLA = {"BLU": ("#d6e6f7", "#1f5e9e"), "VERDE": ("#dbefd1", "#3d7a22"), "ARANCIONE": ("#fde3c9", "#a8550d"),
            None: ("#eef1ef", "#2b2b2b")}
 
+def numero(x, cifre=None):
+    """Numero all'italiana: 148,5 (virgola, niente zeri inutili)."""
+    t = f"{x:.{cifre}f}" if cifre is not None else f"{x:g}"
+    return t.replace(".", ",")
+
+
 QSS = f"""
 * {{ font-family: 'Segoe UI'; font-size: 10pt; }}
 QMainWindow, #destra, QDialog {{ background: {SFONDO}; }}
@@ -38,9 +44,12 @@ QMainWindow, #destra, QDialog {{ background: {SFONDO}; }}
 #lato QPushButton:hover {{ background: rgba(255,255,255,0.11); }}
 #lato QPushButton:checked {{ background: rgba(255,255,255,0.18); font-weight: 700; }}
 #lato QPushButton:disabled {{ color: #7fa391; }}
-#lato QPushButton#aiuto {{ background: rgba(255,255,255,0.16); color: white; font-weight: 700; font-size: 12pt;
-                           padding: 0; text-align: center; border-radius: 17px; }}
-#lato QPushButton#aiuto:hover {{ background: {ARANCIO}; }}
+#lato QPushButton#aiuto {{ background: transparent; color: white; font-weight: 700; font-size: 12pt;
+                           padding: 0; text-align: center; border-radius: 8px; }}
+#lato QPushButton#libro {{ background: transparent; font-family: "Segoe UI Emoji"; font-size: 12pt;
+                           padding: 0; text-align: center; border-radius: 8px; }}
+#lato QPushButton#libro:hover {{ background: rgba(255,255,255,0.11); }}
+#lato QPushButton#aiuto:hover {{ background: rgba(255,255,255,0.11); }}
 #lato QPushButton#calcola {{ background: {ARANCIO}; color: white; font-weight: 700; padding: 9px 12px; }}
 #lato QPushButton#calcola:hover {{ background: {ARANCIO_SC}; }}
 #lato QPushButton#calcola:disabled {{ background: #b86a45; color: #f3d6c8; }}
@@ -104,6 +113,7 @@ class Intestazione(QHeaderView):
     def __init__(self, parent=None):
         super().__init__(Qt.Horizontal, parent)
         self.colori = []
+        self.etichette = []          # testo piccolo sopra i nomi (es. "Gruppo A-1"), uno per gruppo di colonne
         self.setSectionsClickable(True)
         self.setHighlightSections(False)
 
@@ -114,13 +124,48 @@ class Intestazione(QHeaderView):
         colore = self.colori[indice] if indice < len(self.colori) else VERDE
         p.fillRect(rect, QColor(colore))
         p.setPen(QPen(QColor(255, 255, 255, 45)))
-        p.drawLine(rect.topRight(), rect.bottomRight())
+        stesso = (self.etichette and indice + 1 < len(self.etichette) and indice < len(self.etichette)
+                  and self.etichette[indice] and self.etichette[indice] == self.etichette[indice + 1])
+        alto = rect.top() + int(rect.height() * 0.4) if stesso else rect.top()   # nel gruppo: niente riga in alto
+        p.drawLine(rect.right(), alto, rect.right(), rect.bottom())
         f = QFont(self.font())
         f.setBold(True)
         p.setFont(f)
         p.setPen(QColor("white"))
         testo = str(self.model().headerData(indice, Qt.Horizontal, Qt.DisplayRole) or "")
-        p.drawText(rect.adjusted(2, 0, -2, 0), Qt.AlignCenter, testo)
+        nomi = rect
+        if self.etichette:
+            alta = int(rect.height() * 0.4)
+            fascia = rect.adjusted(0, 0, 0, -(rect.height() - alta))
+            nomi = rect.adjusted(0, alta, 0, 0)
+            et = self.etichette[indice] if indice < len(self.etichette) else ""
+            if et:
+                # la scritta va al centro di tutte le colonne vicine con la stessa etichetta
+                a = b = indice
+                while a > 0 and a - 1 < len(self.etichette) and self.etichette[a - 1] == et:
+                    a -= 1
+                while b + 1 < len(self.etichette) and self.etichette[b + 1] == et:
+                    b += 1
+                x0 = self.sectionViewportPosition(a)
+                x1 = self.sectionViewportPosition(b) + self.sectionSize(b)
+                piccolo = QFont(self.font())
+                piccolo.setBold(False)
+                piccolo.setPointSizeF(max(6.0, self.font().pointSizeF() * 0.72))
+                p.setFont(piccolo)
+                p.setPen(QColor(255, 255, 255, 215))
+                p.setClipRect(fascia)
+                p.drawText(QRect(x0, fascia.top(), x1 - x0, fascia.height()), Qt.AlignCenter, et)
+                p.setClipping(False)
+                p.setPen(QPen(QColor(255, 255, 255, 90)))
+                if indice == a:
+                    p.drawLine(fascia.left() + 3, fascia.bottom(), fascia.right(), fascia.bottom())
+                elif indice == b:
+                    p.drawLine(fascia.left(), fascia.bottom(), fascia.right() - 3, fascia.bottom())
+                else:
+                    p.drawLine(fascia.left(), fascia.bottom(), fascia.right(), fascia.bottom())
+            p.setFont(f)
+            p.setPen(QColor("white"))
+        p.drawText(nomi.adjusted(2, 0, -2, 0), Qt.AlignCenter, testo)
         p.restore()
 
 

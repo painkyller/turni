@@ -3,7 +3,7 @@
 Doppio clic su Turni.exe: si apre la finestra del programma (gui.py).
 Oppure da riga di comando:
   Turni.exe richieste | calendari | calcola [--apri] [--da-zero] [--mese=2027-03 [--stabile]] | importa <file.xlsm> | mese <numero o 2027-01> [--apri]
-(dal Prompt dei comandi meglio con  start /wait Turni.exe ...  cosi il prompt aspetta la fine)
+(dal Prompt dei comandi meglio con  start /wait Turni.exe ...  così il prompt aspetta la fine)
 """
 import json
 import os
@@ -23,6 +23,11 @@ import pazienti
 from mansioni import assegna_mansioni
 from regole import ASSENZE, DESIDERI, ErroreUtente, carica_config
 from verifica import desideri_accontentati, pareggio, spiega_scoperto, verifica, verifica_mansioni
+
+
+def _n(x):
+    """148.5 -> '148,5' (numeri all'italiana nei messaggi)."""
+    return f"{x:g}".replace(".", ",")
 
 
 def cartella_dati():
@@ -70,12 +75,12 @@ def _salva_richieste(cfg, cal, fissi, calcolati=None):
         if fuori:
             print(f"  Attenzione: {fuori} richieste sono fuori dal periodo: le trovi in {os.path.basename(copia)}")
         if tolte:
-            print(f"  Attenzione: {tolte} richieste di persone non piu nell'elenco ({', '.join(nomi)}): "
+            print(f"  Attenzione: {tolte} richieste di persone non più nell'elenco ({', '.join(nomi)}): "
                   f"le trovi in {os.path.basename(copia)}")
     try:
         scrivi_richieste(file_r, cal, cfg["persone"], cfg["gruppo_A"], fissi, calcolati)
     except PermissionError:
-        raise ErroreUtente(f"{os.path.basename(file_r)} e aperto in Excel: chiudilo e riprova")
+        raise ErroreUtente(f"{os.path.basename(file_r)} è aperto in Excel: chiudilo e riprova")
     return file_r
 
 
@@ -84,14 +89,14 @@ def comando_richieste():
     file_r = percorso(cfg["file_richieste"])
     fissi, avvisi = leggi_richieste(file_r, cal, cfg["persone"])
     _salva_richieste(cfg, cal, fissi)
-    print(f"Richieste pronte: {file_r}  ({len(fissi)} richieste gia scritte mantenute)")
+    print(f"Richieste pronte: {file_r}  ({len(fissi)} richieste già scritte mantenute)")
     for a in avvisi:
         print("  Attenzione:", a)
 
 
 def aggiorna_promemoria():
     """Prima di aprire Richieste.xlsx dal programma: rimette in grigio i turni calcolati (e aggiorna periodo e
-    persone, come "Prepara"). Se il file e gia aperto in Excel lo lascia com'e."""
+    persone, come "Prepara"). Se il file è già aperto in Excel lo lascia com'è."""
     cfg, cal = prepara()
     file_r = percorso(cfg["file_richieste"])
     try:
@@ -166,12 +171,12 @@ def _avvisi_finali(cal, cfg, griglia, desideri, iniziali, problemi, mansioni, nu
         for nome, v, unita in (("ore", h, " ore"), ("notti", n, "")):
             alto, basso = max(v.values()), min(v.values())
             if alto == basso:
-                avvisi.append(f"   {anno} gruppo {gruppo}, {nome}: tutti uguali ({alto:g}{unita})")
+                avvisi.append(f"   {anno} gruppo {gruppo}, {nome}: tutti uguali ({_n(alto)}{unita})")
                 continue
             chi_alto = ", ".join(persone[p] for p in v if v[p] == alto)
             chi_basso = ", ".join(persone[p] for p in v if v[p] == basso)
-            avvisi.append(f"   {anno} gruppo {gruppo}, {nome}: differenza {alto - basso:g}{unita} "
-                          f"(di piu {chi_alto}: {alto:g}; di meno {chi_basso}: {basso:g})")
+            avvisi.append(f"   {anno} gruppo {gruppo}, {nome}: differenza {_n(alto - basso)}{unita} "
+                          f"(di più {chi_alto}: {_n(alto)}; di meno {chi_basso}: {_n(basso)})")
     nA = cfg["gruppo_A"]
     for anno in sorted({m[0] for m in cal.mesi}):
         giorni = [i for i, g in enumerate(cal.giorni) if g.data.year == anno]
@@ -188,7 +193,7 @@ def _avvisi_finali(cal, cfg, griglia, desideri, iniziali, problemi, mansioni, nu
 
 
 def _scrivi_turni_con_copia(file_t, cal, cfg, griglia, fissi, rosse, avvisi, mansioni, iniziali):
-    """Il risultato di prima resta in Turni_precedente.xlsx; se Turni.xlsx e aperto in Excel
+    """Il risultato di prima resta in Turni_precedente.xlsx; se Turni.xlsx è aperto in Excel
     si salva con un altro nome. -> file scritto"""
     if os.path.exists(file_t):
         precedente = file_t[:-5] + "_precedente.xlsx"
@@ -196,7 +201,7 @@ def _scrivi_turni_con_copia(file_t, cal, cfg, griglia, fissi, rosse, avvisi, man
             shutil.copy2(file_t, precedente)
         except OSError:
             print(f"  Attenzione: non riesco a salvare la copia {os.path.basename(precedente)} "
-                  "(e aperta in Excel?): il calcolo di prima viene sostituito.")
+                  "(è aperta in Excel?): il calcolo di prima viene sostituito.")
     try:
         scrivi_turni(file_t, cal, cfg, griglia, fissi, rosse, avvisi, mansioni, iniziali)
     except PermissionError:
@@ -248,11 +253,11 @@ def _chiusi_in_excel(*files):
             try:
                 open(f, "r+b").close()
             except PermissionError:
-                raise ErroreUtente(f"{os.path.basename(f)} e aperto in Excel: chiudilo e riprova")
+                raise ErroreUtente(f"{os.path.basename(f)} è aperto in Excel: chiudilo e riprova")
 
 
 def salva_modifiche(dati, griglia, modifiche, titolo=None, richieste=None):
-    """Scrive i turni modificati in Turni.xlsx e le modifiche in Richieste.xlsx, cosi il prossimo calcolo
+    """Scrive i turni modificati in Turni.xlsx e le modifiche in Richieste.xlsx, così il prossimo calcolo
     le rispetta. modifiche: {(p, i): codice} ('' = cella svuotata).
     richieste: None = rilette da Richieste.xlsx. -> richieste aggiornate"""
     cfg, cal = dati["cfg"], dati["cal"]
@@ -288,7 +293,7 @@ def salva_modifiche(dati, griglia, modifiche, titolo=None, richieste=None):
 
 def cambia_persone(dati, griglia, persone, gruppo_A, titolo, rinomine=None):
     """Aggiunge, toglie o rinomina persone senza ricalcolare: config.json, Turni.xlsx (gli altri turni restano
-    uguali, chi e nuovo ha la colonna vuota) e Richieste.xlsx (le richieste di chi e tolto vanno in
+    uguali, chi è nuovo ha la colonna vuota) e Richieste.xlsx (le richieste di chi è tolto vanno in
     Richieste_backup_....xlsx). rinomine: {nome vecchio: nome nuovo}, turni e richieste passano al nome nuovo.
     -> dati nuovi per la finestra (come carica_modifica)"""
     vecchie = dati["cfg"]["persone"]
@@ -340,7 +345,7 @@ def _leggi_memoria():
 
 
 def _salva_memoria(memoria, usate):
-    """Prima i mesi di questo calcolo, poi i piu recenti di prima, fino a MAX_MESI_IN_MEMORIA."""
+    """Prima i mesi di questo calcolo, poi i più recenti di prima, fino a MAX_MESI_IN_MEMORIA."""
     ordine = list(dict.fromkeys(list(usate) + list(reversed(memoria))))[:MAX_MESI_IN_MEMORIA]
     dati = {"versione": 1, "mesi": {k: memoria[k] for k in reversed(ordine) if k in memoria}}
     file = percorso(FILE_MEMORIA)
@@ -368,13 +373,13 @@ def _leggi_mese(testo, cal):
     for x in cerca:
         if x in cal.mesi:
             return x
-    raise ErroreUtente(f"il mese \"{testo}\" non e nel periodo (scrivilo come 2027-03)")
+    raise ErroreUtente(f"il mese \"{testo}\" non è nel periodo (scrivilo come 2027-03)")
 
 
 def comando_calcola(apri=False, da_zero=False, mese=None, stabile=False):
     """da_zero: True = ricalcola tutti i mesi, senza riprendere quelli uguali al calcolo precedente.
     mese: '2027-03' = ricalcola solo quel mese; gli altri restano come sono in Turni.xlsx.
-    stabile: con mese, cambia il meno possibile i turni gia fatti (assenze improvvise, sostituzioni)."""
+    stabile: con mese, cambia il meno possibile i turni già fatti (assenze improvvise, sostituzioni)."""
     from motore import calcola     # OR-Tools si carica solo qui: la finestra si apre prima
     cfg, cal = prepara()
     persone = cfg["persone"]
@@ -426,7 +431,7 @@ def comando_calcola(apri=False, da_zero=False, mese=None, stabile=False):
     n_calcolati = 1 if solo else len(cal.mesi)
     if info["mesi_non_ottimi"]:
         qualita = (f"buona: in {len(info['mesi_non_ottimi'])} mesi su {n_calcolati} il tempo e finito prima "
-                   "di dimostrare che sia la migliore (con piu \"secondi_per_mese\" puo migliorare un po')")
+                   "di dimostrare che sia la migliore (con più \"secondi_per_mese\" può migliorare un po')")
     else:
         qualita = "ottima: per ogni mese e dimostrata la migliore possibile"
     cambiati = ""
@@ -450,10 +455,10 @@ def comando_calcola(apri=False, da_zero=False, mese=None, stabile=False):
     # turni scoperti (o in piu), con la spiegazione del perche
     for d, nome, n in info["scoperti"]:
         perche = spiega_scoperto(cal, cfg, griglia, fissi, cal.indice[d], nome, contesto)
-        if nome.endswith("in piu"):
-            avvisi.append(f"{d:%d/%m/%Y}: {n} {nome} del dovuto. Perche: {perche}")
+        if nome.endswith("in più"):
+            avvisi.append(f"{d:%d/%m/%Y}: {n} {nome} del dovuto. Perché: {perche}")
         else:
-            avvisi.append(f"{d:%d/%m/%Y}: mancano {n} {nome}. Perche: {perche}")
+            avvisi.append(f"{d:%d/%m/%Y}: mancano {n} {nome}. Perché: {perche}")
     avvisi += [f"{p}: {n} notti in meno in {nome_foglio(m)} (assenze o richieste in contrasto)"
                for p, m, n in info["notti_mancanti"]]
     avvisi += [f"{p}: {n} lunghe in meno in {nome_foglio(m)} (assenze o richieste in contrasto)"
@@ -467,7 +472,7 @@ def comando_calcola(apri=False, da_zero=False, mese=None, stabile=False):
         _chiusi_in_excel(file_r)
         _salva_richieste(cfg, cal, leggi_richieste(file_r, cal, persone)[0], griglia)
     except (ErroreUtente, PermissionError):
-        print(f"  Nota: {os.path.basename(file_r)} e aperto in Excel: i turni calcolati (in grigio) ci saranno "
+        print(f"  Nota: {os.path.basename(file_r)} è aperto in Excel: i turni calcolati (in grigio) ci saranno "
               "la prossima volta che lo apri dal programma.")
     print(f"\nFatto: {file_t}")
     if cambiati:
@@ -517,7 +522,7 @@ def comando_salva_mese(scelta=None, apri=False):
         except (ValueError, IndexError):
             foglio = None
     if foglio not in mesi:
-        raise ErroreUtente(f"il mese \"{scelta}\" non c'e in {cfg['file_turni']}")
+        raise ErroreUtente(f"il mese \"{scelta}\" non c'è in {cfg['file_turni']}")
     breve, anno = foglio.split()
     cartella = percorso("Mesi")
     os.makedirs(cartella, exist_ok=True)
@@ -620,7 +625,7 @@ def _errore_imprevisto():
 
 def _console():
     """Turni.exe e un programma a finestra: lanciato da riga di comando non avrebbe dove scrivere.
-    Si collega alla finestra del Prompt dei comandi da cui e stato lanciato."""
+    Si collega alla finestra del Prompt dei comandi da cui è stato lanciato."""
     if not getattr(sys, "frozen", False) or sys.stdout is not None:
         return
     try:
@@ -660,7 +665,7 @@ def main(argv):
         print(f"\nERRORE: {e}")
         return 1
     except PermissionError as e:
-        print(f"\nERRORE: un file e aperto in Excel, chiudilo e riprova ({e.filename})")
+        print(f"\nERRORE: un file è aperto in Excel, chiudilo e riprova ({e.filename})")
         return 1
     except Exception:
         _errore_imprevisto()

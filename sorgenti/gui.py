@@ -21,12 +21,13 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
 import aggiornamento
 import stile
 import turni
+from calendario import nome_foglio
 from excel import mesi_calcolati
 from regole import NOMI_GIORNI_BREVI, TURNI, ErroreUtente, carica_config, leggi_giorni_notte
 
 GUIDA = {
     "Prepara le richieste": "Crea Richieste.xlsx per il periodo scelto (o lo aggiorna se cambi periodo o persone), "
-                            "tenendo quello che hai gia scritto; nelle celle libere mette in grigio i turni gia calcolati.",
+                            "tenendo quello che hai già scritto; nelle celle libere mette in grigio i turni già calcolati.",
     "Apri le richieste": "Apre Richieste.xlsx: scrivi SOLO quello che decidi tu. F ferie, 104 permesso, VMI visita "
                          "medica, un turno fisso M, P, S (notte), MP (lunga), PS (lunga col serale, solo a mano), "
                          "oppure \"se possibile\" M?, P?, S?, MP?, R? (riposo). Poi salva e chiudi Excel.",
@@ -34,7 +35,7 @@ GUIDA = {
                        "in Richieste.xlsx.",
     "CALCOLA I TURNI": "Calcola i turni di tutto il periodo rispettando regole e richieste, crea Turni.xlsx e lo "
                        "apre. I mesi che non sono cambiati si riprendono dal calcolo di prima.",
-    "Calcola un solo mese": "Ricalcola solo il mese che scegli; gli altri mesi restano come sono. Serve aver gia "
+    "Calcola un solo mese": "Ricalcola solo il mese che scegli; gli altri mesi restano come sono. Serve aver già "
                             "calcolato tutto il periodo.",
     "Apri i turni (Excel)": "Apre Turni.xlsx: un foglio per mese, Riepilogo e Avvisi.",
     "Modifica i turni": "La tabella dei turni del mese, da modificare a mano.",
@@ -46,7 +47,7 @@ GUIDA = {
                                  "entrano nel suo calendario (Google, iPhone, Outlook).",
     "Impostazioni": "Primo e ultimo mese, gruppo A, turni al giorno, notti, lunghe, ore, giorni chiusi, feste, "
                     "file dell'anno prima e tempo di calcolo.",
-    "Aggiornamenti": "Guarda su internet se c'e una versione nuova del programma e chiede se installarla "
+    "Aggiorna programma": "Guarda su internet se c'è una versione nuova del programma e chiede se installarla "
                                "(lo fa anche da solo all'avvio). Impostazioni, richieste e turni non si toccano.",
     "Istruzioni": "Apre LEGGIMI.txt con le istruzioni complete e tutte le regole dei turni.",
 }
@@ -87,8 +88,8 @@ permessi 104, visite VMI, turni fissi, oppure "se possibile" M? P? S? MP? R?). S
 </ol>
 <h3 style='color:{stile.VERDE}'>Pagina Modifica i turni</h3>
 <ul>
-<li><b>Clic su un turno</b>: menu per cambiarlo, <b>Chi puo sostituire?</b> (assenza improvvisa) e
-<b>Scambia il turno con...</b>; accanto a ogni nome c'e se si rompono regole.</li>
+<li><b>Clic su un turno</b>: menu per cambiarlo, <b>Chi può sostituire?</b> (assenza improvvisa) e
+<b>Scambia il turno con...</b>; accanto a ogni nome c'è se si rompono regole.</li>
 <li>Con il mouse sopra un turno puoi anche premere un tasto (le scorciatoie sono a destra nella pagina).</li>
 <li><b>Clic sul nome</b> in cima alla colonna per cambiarlo, <b>clic destro</b> per togliere la persona;
 <b>+ Persona</b> per aggiungerne una.</li>
@@ -104,10 +105,10 @@ sopra una cella rossa il motivo.</li>
 Conteggi M P S <span style='background:{stile.ROSA}; color:{stile.ROSA_T}; font-weight:700'>&nbsp;5/6&nbsp;</span>
 = ci sono 5 infermieri ma ne servono 6.</p>
 <h3 style='color:{stile.VERDE}'>Assenza improvvisa</h3>
-<p>Clic sul turno &rarr; <b>Chi puo sostituire?</b>. Se nessuno va bene, metti solo l'assenza e usa
+<p>Clic sul turno &rarr; <b>Chi può sostituire?</b>. Se nessuno va bene, metti solo l'assenza e usa
 <b>Calcola un solo mese</b> con la spunta <b>Cambia il meno possibile</b>: cambiano solo i turni che servono.</p>
 <p style='color:#7a8a82'>Tieni il mouse fermo su un comando della barra verde per sapere a cosa serve.
-Le istruzioni complete e tutte le regole sono in <b>Istruzioni</b> (LEGGIMI.txt).</p>
+Le istruzioni complete e tutte le regole sono nel tasto col libro (LEGGIMI.txt).</p>
 """
 
 
@@ -196,7 +197,9 @@ class Finestra(QMainWindow):
         pulsante("Apri i turni (Excel)", "\U0001F4CA", lambda: self.apri("file_turni"))
         gruppo("MESI A PARTE")
         self.mese = QComboBox()
-        self.mese.setToolTip("Il mese da salvare a parte (ci sono solo i mesi gia calcolati)")
+        self.mese.setToolTip("Il mese da salvare a parte (ci sono solo i mesi già calcolati). Segue il mese "
+                             "mostrato nella pagina, e scegliendolo qui la pagina va su quel mese.")
+        self.mese.activated.connect(self.mese_scelto_a_lato)
         lv.addWidget(self.mese)
         self.comandi.append(self.mese)
         pulsante("Salva il mese", "\U0001F4BE", self.salva_mese)
@@ -204,17 +207,21 @@ class Finestra(QMainWindow):
         pulsante("Calendari per il telefono", "\U0001F4F1", self.calendari)
         gruppo("PROGRAMMA")
         pulsante("Impostazioni", "⚙", self.impostazioni)
-        agg = pulsante("Aggiornamenti", "\U0001F504", lambda: self.controlla_aggiornamenti(), ferma=False)
-        lv.removeWidget(agg)
+        pulsante("Aggiorna programma", "\U0001F504", lambda: self.controlla_aggiornamenti(), ferma=False)
         r_agg = QHBoxLayout()
-        r_agg.setSpacing(6)
-        r_agg.addWidget(agg, 1)
-        aiuto = QPushButton("?", objectName="aiuto", clicked=self.come_si_usa, toolTip="Come si usa il programma")
-        aiuto.setFixedSize(34, 34)
-        aiuto.setCursor(Qt.PointingHandCursor)
-        r_agg.addWidget(aiuto)
+        r_agg.setContentsMargins(8, 2, 0, 0)
+        r_agg.setSpacing(8)
+        for icona, azione, spiega in (
+                ("\U0001F4D6", self.leggimi, "<b>Istruzioni complete</b><br>Apre LEGGIMI.txt: tutte le regole dei "
+                 "turni, le impostazioni e la spiegazione di ogni comando."),
+                ("?", self.come_si_usa, "<b>Come si usa</b><br>Guida veloce di una pagina: i passi di ogni mese, "
+                 "la pagina Modifica, il significato dei colori, cosa fare per un'assenza improvvisa.")):
+            b = QPushButton(icona, objectName="aiuto" if icona == "?" else "libro", clicked=azione, toolTip=spiega)
+            b.setFixedSize(32, 32)
+            b.setCursor(Qt.PointingHandCursor)
+            r_agg.addWidget(b)
+        r_agg.addStretch()
         lv.addLayout(r_agg)
-        pulsante("Istruzioni", "❓", self.leggimi, ferma=False)
         lv.addStretch()
         versione = QLabel(f"Turni · versione {aggiornamento.VERSIONE}", objectName="periodo")
         lv.addWidget(versione)
@@ -255,10 +262,6 @@ class Finestra(QMainWindow):
         self.barra.setRange(0, 100)
         self.barra.setValue(0)
         fondo.addWidget(self.barra)
-        fondo.addSpacing(12)
-        self.b_pagina = QPushButton("Gestione pazienti  ▶", objectName="primario", clicked=self.cambia_pagina,
-                                    toolTip=GUIDA["Gestione pazienti"])
-        fondo.addWidget(self.b_pagina)
         dv.addLayout(fondo)
         riga.addWidget(destra, 1)
 
@@ -277,7 +280,6 @@ class Finestra(QMainWindow):
         if n == 1:
             self.pile.setCurrentIndex(1)
             self.pag_pazienti.ricarica()
-            self.b_pagina.setText("◀  Modifica i turni")
             self.p_paz.setChecked(True)
         else:
             e = self.editor
@@ -286,11 +288,38 @@ class Finestra(QMainWindow):
                     e.scelta.setCurrentText(self.pag_pazienti.scelta.currentText())
                 e.mostra_mese()
             self.pile.setCurrentIndex(0)
-            self.b_pagina.setText("Gestione pazienti  ▶")
             self.p_turni.setChecked(True)
 
     def cambia_pagina(self):
         self.pagina(1 - self.pile.currentIndex())
+
+    # ---------- il mese della barra segue quello mostrato, e viceversa ----------
+    def mese_mostrato(self, mese):
+        """La pagina mostra il mese (anno, mese): la tendina di "Salva il mese" va sullo stesso."""
+        if not isinstance(getattr(self, "mese", None), QComboBox):
+            return                                                     # finestra ancora in costruzione
+        nome = nome_foglio(mese)
+        if self.mese.findText(nome) >= 0:
+            self.mese.setCurrentText(nome)
+
+    def mese_scelto_a_lato(self, _=None):
+        """Scelto un mese nella barra: la pagina aperta (turni o pazienti) mostra quel mese."""
+        e = self.editor
+        if e.dati is None:
+            return
+        for k, m in enumerate(e.cal.mesi):
+            if nome_foglio(m) == self.mese.currentText():
+                if self.pile.currentIndex() == 0:
+                    if e.scelta.currentIndex() != k:
+                        e.scelta.setCurrentIndex(k)
+                        e.mostra_mese()
+                else:
+                    p = self.pag_pazienti
+                    if p.cal is not None and p.scelta.findText(e.nomi_mesi[k]) >= 0 \
+                            and p.scelta.currentText() != e.nomi_mesi[k]:
+                        p.scelta.setCurrentText(e.nomi_mesi[k])
+                        p.mostra_mese()
+                return
 
     # ---------- messaggi ----------
     def scrivi(self, testo, tipo=None):
@@ -376,7 +405,7 @@ class Finestra(QMainWindow):
             except ErroreUtente as e:
                 errore = str(e)
             except PermissionError as e:
-                errore = f"un file e aperto in Excel, chiudilo e riprova ({os.path.basename(str(e.filename))})"
+                errore = f"un file è aperto in Excel, chiudilo e riprova ({os.path.basename(str(e.filename))})"
             except Exception:
                 turni._errore_imprevisto()
                 errore = "errore imprevisto: i dettagli sono in errori.log"
@@ -407,7 +436,7 @@ class Finestra(QMainWindow):
 
     # ---------- aggiornamento online ----------
     def controlla_aggiornamenti(self, silenzioso=False):
-        """silenzioso (all'avvio): dice qualcosa solo se c'e una versione nuova."""
+        """silenzioso (all'avvio): dice qualcosa solo se c'è una versione nuova."""
         if self.cerco_aggiornamenti:
             return
         self.cerco_aggiornamenti = True
@@ -436,21 +465,21 @@ class Finestra(QMainWindow):
             return
         if dato is None:
             if not silenzioso:
-                stile.info(self, f"Hai gia l'ultima versione ({aggiornamento.VERSIONE}).")
+                stile.info(self, f"Hai già l'ultima versione ({aggiornamento.VERSIONE}).")
             return
         versione, zip_, note = dato
         if len(note) > 800:
             note = note[:800] + "..."
         testo = (f"E disponibile la versione {versione} del programma (adesso hai la {aggiornamento.VERSIONE}).\n\n"
-                 + (f"Novita:\n{note}\n\n" if note else "")
+                 + (f"Novità:\n{note}\n\n" if note else "")
                  + "Aggiorno adesso? Il programma si chiude e si riapre da solo dopo qualche secondo.\n"
                    "Le tue impostazioni, le richieste e i turni non vengono toccati.")
         if not stile.domanda(self, testo, si="Aggiorna", no="Non ora"):
-            self.scrivi(f"C'e la versione {versione} del programma: per installarla usa \"Controlla "
+            self.scrivi(f"C'è la versione {versione} del programma: per installarla usa \"Controlla "
                         "aggiornamenti\" nella barra a sinistra.\n")
             return
         if self.occupato:
-            stile.info(self, "Il programma sta lavorando: aspetta che finisca, poi usa \"Aggiornamenti\".")
+            stile.info(self, "Il programma sta lavorando: aspetta che finisca, poi usa \"Aggiorna programma\".")
             return
         pronto = {}
 
@@ -490,6 +519,9 @@ class Finestra(QMainWindow):
         if mesi:
             self.mese.addItems(mesi)
             self.mese.setCurrentText(vecchio if vecchio in mesi else mesi[0])
+            e = getattr(self, "editor", None)
+            if e is not None and e.dati is not None and e.scelta.currentText() in e.nomi_mesi:
+                self.mese_mostrato(e.mese())
         else:
             self.mese.addItem("(prima calcola i turni)")
         return cfg
@@ -532,11 +564,11 @@ class Finestra(QMainWindow):
         attuale = self.editor.scelta.currentText()
         scelta.setCurrentText(attuale if attuale in dict(mesi) else mesi[0][0])
         v.addWidget(scelta)
-        stabile = QCheckBox("Cambia il meno possibile i turni gia fatti del mese")
+        stabile = QCheckBox("Cambia il meno possibile i turni già fatti del mese")
         stabile.setChecked(True)
-        stabile.setToolTip("Per un'assenza improvvisa o pochi pazienti in piu: si cambiano solo i turni che servono, "
-                           "cosi chi ha gia i turni del mese li ritrova quasi tutti uguali. Senza la spunta il mese si "
-                           "ricalcola liberamente (ore e notti piu pareggiate, ma piu turni diversi).")
+        stabile.setToolTip("Per un'assenza improvvisa o pochi pazienti in più: si cambiano solo i turni che servono, "
+                           "così chi ha già i turni del mese li ritrova quasi tutti uguali. Senza la spunta il mese si "
+                           "ricalcola liberamente (ore e notti più pareggiate, ma più turni diversi).")
         v.addWidget(stabile)
         v.addWidget(QLabel("Gli altri mesi restano come sono. Prima salva e chiudi Richieste.xlsx.", objectName="nota"))
         bt = QHBoxLayout()
@@ -596,7 +628,7 @@ class Finestra(QMainWindow):
         os.startfile(cartella)
 
     def come_si_usa(self):
-        """Finestra "Come si usa": la guida veloce (quella completa e LEGGIMI.txt, con "Istruzioni")."""
+        """Finestra "Come si usa": la guida veloce (quella completa e LEGGIMI.txt, tasto col libro)."""
         d = QDialog(self)
         d.setWindowTitle("Come si usa")
         d.resize(760, 640)
@@ -671,7 +703,7 @@ class Impostazioni(QDialog):
         campo("Notti massime al mese", "max_notti_al_mese", cfg["max_notti_al_mese"], "per persona")
         ore = cfg.get("ore", {})
         vecchi = {"S": "N", "MP": "L"}
-        campo("Ore M / P / S / MP", "ore", " / ".join(str(ore.get(s, ore.get(vecchi.get(s), ""))) for s in TURNI))
+        campo("Ore M / P / S / MP", "ore", " / ".join(str(ore.get(s, ore.get(vecchi.get(s), ""))).replace(".", ",") for s in TURNI))
         campo("Pazienti per infermiere", "pazienti_per_infermiere", cfg.get("pazienti_per_infermiere", 4),
               "infermieri = pazienti / questo numero, per eccesso")
         campo("Pazienti massimi M-P / notte", "max_paz",
@@ -679,8 +711,8 @@ class Impostazioni(QDialog):
         campo("Giorni chiusi", "giorni_chiusi", ", ".join(cfg["giorni_chiusi"]), "giorno-mese, separati da virgola")
         feste = "; ".join(f"{f.get('data', '')} {f.get('nome', '')}".strip()
                           for f in cfg.get("feste_extra", []) if isinstance(f, dict))
-        campo("Feste in piu", "feste_extra", feste, "es. 29-06 Patrono; separate da punto e virgola")
-        campo("Secondi di calcolo per mese", "secondi_per_mese", cfg["secondi_per_mese"], "di piu = meglio ma piu lento")
+        campo("Feste in più", "feste_extra", feste, "es. 29-06 Patrono; separate da punto e virgola")
+        campo("Secondi di calcolo per mese", "secondi_per_mese", cfg["secondi_per_mese"], "di più = meglio ma più lento")
         rp = QHBoxLayout()
         self.prec = QLineEdit(cfg.get("file_mesi_precedenti", ""))
         rp.addWidget(self.prec, 1)
@@ -718,7 +750,7 @@ class Impostazioni(QDialog):
                       "pazienti_per_infermiere"):
                 testo = self.campi[k].text().strip()
                 if not testo.isdigit():
-                    raise ErroreUtente(f"\"{testo}\" non e un numero intero")
+                    raise ErroreUtente(f"\"{testo}\" non è un numero intero")
                 nuovo[k] = int(testo)
             if nuovo["secondi_per_mese"] < 1:
                 raise ErroreUtente("i secondi di calcolo per mese devono essere almeno 1")

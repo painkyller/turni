@@ -1,4 +1,4 @@
-"""Giorni del periodo, festivita italiane e giorni di chiusura."""
+"""Giorni del periodo, festività italiane e giorni di chiusura."""
 from datetime import date, timedelta
 
 from regole import GIORNI_NOTTE
@@ -56,7 +56,7 @@ class Giorno:
 class Calendario:
     def __init__(self, inizio, fine, chiusi=(), feste_extra=None, giorni_notte=GIORNI_NOTTE):
         """inizio, fine = (anno, mese); chiusi = {(giorno, mese)}; feste_extra = {(giorno, mese): nome};
-        giorni_notte = giorni della settimana con le notti (0 = lunedi)"""
+        giorni_notte = giorni della settimana con le notti (0 = lunedì)"""
         feste_extra = feste_extra or {}
         primo = date(inizio[0], inizio[1], 1)
         ultimo = date(fine[0] + fine[1] // 12, fine[1] % 12 + 1, 1) - timedelta(days=1)

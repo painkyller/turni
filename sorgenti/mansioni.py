@@ -4,12 +4,12 @@ Si assegnano DOPO il calcolo dei turni (non li cambiano):
 - valgono solo per chi fa mattina (M) o pomeriggio (P) nel gruppo A; lunghe, notti, assenze
   e gruppo B non hanno mansione;
 - ogni giorno, in ogni sottogruppo (A-1 persone 1-5, A-2 persone 6-10), tra chi fa lo stesso
-  turno c'e UNA persona blu, UNA verde e UNA arancione; gli altri hanno mansione LIBERA;
+  turno c'è UNA persona blu, UNA verde e UNA arancione; gli altri hanno mansione LIBERA;
 - rotazione su tutti e 5, un passo per ogni giorno lavorato:
   blu -> verde -> arancione -> libera -> libera -> blu ...
   (con il sottogruppo al completo ogni giorno si coprono esattamente i 3 colori + 2 liberi).
-  Se qualcuno manca (lunga, notte, assenza) e un colore resterebbe scoperto, lo prende chi e
-  libero e lo ha fatto meno volte; se un colore e doppio, chi lo ha fatto piu volte passa a libera.
+  Se qualcuno manca (lunga, notte, assenza) e un colore resterebbe scoperto, lo prende chi è
+  libero e lo ha fatto meno volte; se un colore e doppio, chi lo ha fatto più volte passa a libera.
 """
 from regole import NOMI_SOTTOGRUPPI, squadre_A
 

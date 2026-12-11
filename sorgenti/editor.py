@@ -1,6 +1,6 @@
 """Turni - pagina "Modifica i turni": i turni calcolati di un mese in una tabella Qt, da modificare a mano.
 
-Clic su una cella -> menu con i turni; con il mouse sopra una cella si puo anche premere un tasto
+Clic su una cella -> menu con i turni; con il mouse sopra una cella si può anche premere un tasto
 (M P S L F V 1, Canc). A ogni modifica le regole si ricontrollano subito (verifica.py) e le celle fuori
 regola diventano rosse. "Salva" scrive Turni.xlsx e Richieste.xlsx (turni scritti a mano); nessun ricalcolo.
 Le colonne Paz M/P/S servono a scrivere i pazienti del turno (pazienti.py).
@@ -45,7 +45,7 @@ SCORCIATOIE = ("<table cellspacing='0' cellpadding='2'>" + "".join(
         (f"{_tasto('Canc')} {_tasto('0')}", "cella vuota (non lavora)"),
         (_tasto("Ctrl+Z"), "annulla l'ultima modifica"),
         (_tasto("Ctrl+S"), "salva le modifiche"),
-        (_tasto("Ctrl") + " + rotella", "testo piu grande o piu piccolo"),
+        (_tasto("Ctrl") + " + rotella", "testo più grande o più piccolo"),
         (_tasto("Ctrl+0"), "adatta il mese alla finestra"),
         (_tasto("Invio"), "conferma i pazienti scritti (Paz M P S)"),
         (_tasto("Esc"), "rimette il numero di pazienti di prima"),
@@ -123,8 +123,8 @@ class Modifica(QWidget):
         for b in (self.b_prima, self.scelta, self.b_dopo):
             testa.addWidget(b)
         testa.addSpacing(10)
-        b_meno = QPushButton("−", objectName="piccolo", clicked=lambda: self.zoom(-1), toolTip="Testo piu piccolo")
-        b_piu = QPushButton("+", objectName="piccolo", clicked=lambda: self.zoom(1), toolTip="Testo piu grande")
+        b_meno = QPushButton("−", objectName="piccolo", clicked=lambda: self.zoom(-1), toolTip="Testo più piccolo")
+        b_piu = QPushButton("+", objectName="piccolo", clicked=lambda: self.zoom(1), toolTip="Testo più grande")
         b_adatta = QPushButton("Adatta", objectName="piccolo", clicked=lambda: self.zoom(0),
                                toolTip="Adatta il mese alla finestra (Ctrl+0)")
         for b in (b_meno, b_piu, b_adatta):
@@ -192,7 +192,7 @@ class Modifica(QWidget):
         self.testo = QTextEdit(readOnly=True)
         lv.addWidget(self.testo, 1)
         lv.addWidget(QLabel("Cella sotto il mouse", objectName="sezione"))
-        self.dett = QLabel("Porta il mouse su una cella rossa per sapere perche.", objectName="nota", wordWrap=True)
+        self.dett = QLabel("Porta il mouse su una cella rossa per sapere perché.", objectName="nota", wordWrap=True)
         self.dett.setMinimumHeight(60)
         self.dett.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         lv.addWidget(self.dett)
@@ -323,6 +323,8 @@ class Modifica(QWidget):
         t = self.t
         self.sotto_mouse = None
         self.giorni = self.cal.del_mese(self.mese())
+        if hasattr(self.finestra, "mese_mostrato"):
+            self.finestra.mese_mostrato(self.mese())
         colonne = ["Data", "Giorno"] + self.persone + ["M", "P", "S", "Paz M", "Paz P", "Paz S"]
         t.clear()
         t.clearSpans()               # la riga del totale del mese prima (es. febbraio) non deve unire un giorno
@@ -337,6 +339,12 @@ class Modifica(QWidget):
                 colori[p] = (stile.VERDE, stile.VERDE_2)[k]
         colori += [stile.GRIGIO] * (self.nP - self.nA)
         t.horizontalHeader().colori = [stile.VERDE, stile.VERDE] + colori + [stile.VERDE] * 3 + [stile.ARANCIO] * 3
+        gruppi = ["Gruppo A"] * self.nA
+        for k, sq in enumerate(squadre_A(self.nA)):
+            for p in sq:
+                gruppi[p] = ("Gruppo A-1", "Gruppo A-2")[k]
+        gruppi += ["Gruppo B"] * (self.nP - self.nA)
+        t.horizontalHeader().etichette = ["", ""] + gruppi + ["Infermieri"] * 3 + ["Pazienti"] * 3
         for k in range(3):
             t.setItemDelegateForColumn(self.c_paz(k), self._campo_numero)
         for r, i in enumerate(self.giorni):
@@ -441,7 +449,7 @@ class Modifica(QWidget):
         for p in range(self.nP):
             h = sum(ore.get(self.griglia.get((p, i), ""), 0) for i in self.giorni)
             tot.append(h)
-            t.item(r, 2 + p).setText(f"{h:g}")
+            t.item(r, 2 + p).setText(stile.numero(h))
         self._riempio = False
         t.viewport().update()
         # problemi del mese (il testo inizia con la data gg/mm/aaaa)
@@ -482,7 +490,7 @@ class Modifica(QWidget):
         alto = int(self.carattere * 2.3)
         t.verticalHeader().setDefaultSectionSize(alto)
         t.verticalHeader().setMinimumSectionSize(10)
-        t.horizontalHeader().setFixedHeight(int(self.carattere * 2.9))
+        t.horizontalHeader().setFixedHeight(int(self.carattere * 4.3))
         for r in range(t.rowCount()):
             for c in (0, 1):
                 it = t.item(r, c)
@@ -500,7 +508,7 @@ class Modifica(QWidget):
             h.setSectionResizeMode(QHeaderView.Stretch)
 
     def adatta(self):
-        """Testo il piu grande possibile con tutto il mese visibile (se non c'e lo zoom a mano)."""
+        """Testo il più grande possibile con tutto il mese visibile (se non c'è lo zoom a mano)."""
         if self.dati is None or self.zoom_manuale:
             return
         t = self.t
@@ -509,8 +517,8 @@ class Modifica(QWidget):
         larga = t.viewport().width()
         if alta < 100 or larga < 100:
             return
-        # altezza: righe * 2.3 * carattere + intestazione 2.9 * carattere
-        n = int(alta / (righe * 2.3 + 2.9))
+        # altezza: righe * 2.3 * carattere + intestazione 4.3 * carattere
+        n = int(alta / (righe * 2.3 + 4.3))
         # larghezza: ogni colonna almeno circa 3.6 caratteri (per i nomi un po' di piu)
         fm_larghi = 2 * 5.5 + sum(max(3.6, len(x) * 0.75 + 1.2) for x in self.persone) + 6 * 3.8
         n = max(CARATTERE_MIN, min(CARATTERE_MAX, n, int(larga / fm_larghi)))
@@ -541,7 +549,7 @@ class Modifica(QWidget):
         self.dettaglio(p, i)
 
     def dettaglio(self, p, i):
-        testo = "Porta il mouse su una cella rossa per sapere perche."
+        testo = "Porta il mouse su una cella rossa per sapere perché."
         if (p, i) in self.rosse:
             g = self.cal.giorni[i]
             # le regole della settimana sono scritte col primo giorno della settimana, quelle del mese col primo
@@ -598,7 +606,7 @@ class Modifica(QWidget):
         if g.lavorativo and attuale:
             m.addSeparator()
             if attuale not in ASSENZE:
-                m.addAction(f"Chi puo sostituire {self.persone[p]}?...").triggered.connect(
+                m.addAction(f"Chi può sostituire {self.persone[p]}?...").triggered.connect(
                     lambda: self.sostituto(p, i))
             self._menu_scambia(m, p, i)
         richiesta = self.dati["richieste"].get((p, i))
@@ -618,7 +626,7 @@ class Modifica(QWidget):
         self.imposta_tanti({(p, i): codice})
 
     def imposta_tanti(self, cambi):
-        """Piu celle insieme (sostituzione, scambio): Ctrl+Z le rimette tutte insieme."""
+        """Più celle insieme (sostituzione, scambio): Ctrl+Z le rimette tutte insieme."""
         self.storico.append([(p, i, self.griglia.get((p, i), ""), self.modifiche.get((p, i), _NIENTE))
                              for (p, i) in cambi])
         for (p, i), codice in cambi.items():
@@ -697,15 +705,15 @@ class Modifica(QWidget):
         sotto.setToolTipsVisible(True)
 
     def sostituto(self, p, i):
-        """Assenza improvvisa: chi e a riposo quel giorno e puo fare il turno senza rompere regole."""
+        """Assenza improvvisa: chi è a riposo quel giorno e può fare il turno senza rompere regole."""
         g = self.cal.giorni[i]
         turno = self.griglia.get((p, i), "")
         d = QDialog(self)
-        d.setWindowTitle("Chi puo sostituire?")
+        d.setWindowTitle("Chi può sostituire?")
         d.setMinimumWidth(620)
         v = QVBoxLayout(d)
         v.setContentsMargins(20, 18, 20, 16)
-        v.addWidget(QLabel(f"{self.persone[p]} non puo fare '{turno}' {g.nome.lower()} {g.data:%d/%m/%Y}",
+        v.addWidget(QLabel(f"{self.persone[p]} non può fare '{turno}' {g.nome.lower()} {g.data:%d/%m/%Y}",
                            objectName="sezione"))
         riga = QHBoxLayout()
         riga.addWidget(QLabel(f"Al posto del turno, a {self.persone[p]} metto:"))
@@ -716,7 +724,7 @@ class Modifica(QWidget):
         riga.addWidget(assenza)
         riga.addStretch()
         v.addLayout(riga)
-        v.addWidget(QLabel(f"Chi e a riposo quel giorno e potrebbe fare '{turno}' (prima chi non rompe regole, "
+        v.addWidget(QLabel(f"Chi è a riposo quel giorno e potrebbe fare '{turno}' (prima chi non rompe regole, "
                            "poi chi ha meno ore nel mese):", objectName="nota", wordWrap=True))
         elenco = QListWidget()
         elenco.setMinimumHeight(260)
@@ -747,12 +755,12 @@ class Modifica(QWidget):
             for n, ore, nome, q, nuovi in sorted(righe):
                 gruppo = "A" if q < self.nA else "B"
                 esito = "✔ nessuna regola rotta" if not n else f"⚠ {n} regole non rispettate"
-                it = QListWidgetItem(f"{nome}   (gruppo {gruppo}, {ore:g} ore nel mese)   {esito}")
+                it = QListWidgetItem(f"{nome}   (gruppo {gruppo}, {stile.numero(ore)} ore nel mese)   {esito}")
                 it.setData(Qt.UserRole, q)
-                it.setToolTip("\n".join(nuovi[:8]) if nuovi else "Puo fare il turno senza problemi.")
+                it.setToolTip("\n".join(nuovi[:8]) if nuovi else "Può fare il turno senza problemi.")
                 elenco.addItem(it)
             if not righe:
-                elenco.addItem("Nessuno e a riposo quel giorno.")
+                elenco.addItem("Nessuno è a riposo quel giorno.")
             elenco.setCurrentRow(0)
 
         def mostra():
@@ -805,7 +813,7 @@ class Modifica(QWidget):
             stile.errore(self, str(e))
             return False
         except PermissionError as e:
-            stile.errore(self, f"Un file e aperto in Excel ({os.path.basename(str(e.filename))}): chiudilo e riprova.")
+            stile.errore(self, f"Un file è aperto in Excel ({os.path.basename(str(e.filename))}): chiudilo e riprova.")
             return False
         except Exception:
             turni._errore_imprevisto()
@@ -951,10 +959,10 @@ class Modifica(QWidget):
             stile.errore(self, "Scrivi il nome.")
             return None
         if n.upper() in {p.upper() for p in self.persone if p != tranne}:
-            stile.errore(self, f"{n} c'e gia.")
+            stile.errore(self, f"{n} c'è già.")
             return None
         if n.upper() in COLONNE_SERVIZIO | {"DATA", "GIORNO"}:
-            stile.errore(self, f"\"{n}\" non si puo usare come nome.")
+            stile.errore(self, f"\"{n}\" non si può usare come nome.")
             return None
         return n
 
@@ -971,7 +979,7 @@ class Modifica(QWidget):
         persone = self.persone[:p] + [n] + self.persone[p + 1:]
         if self._applica(persone, self.nA, f"Nome cambiato a mano il {datetime.now():%d/%m/%Y %H:%M}: "
                                            f"{vecchio} -> {n}.", None, {vecchio: n}):
-            self.finestra.stato(f"{vecchio} ora si chiama {n} (gia salvato).")
+            self.finestra.stato(f"{vecchio} ora si chiama {n} (già salvato).")
 
     def aggiungi_persona(self):
         if not self._attivo() or not self._prima_salva():
@@ -992,7 +1000,7 @@ class Modifica(QWidget):
             grp.addButton(b)
             v.addWidget(b)
         v.addWidget(QLabel("La colonna parte vuota: riempila a mano o ricalcola i turni.\nIl gruppo A si divide a "
-                           "meta (A-1 e A-2): aggiungendo al gruppo A qualcuno\npuo passare all'altro sottogruppo.",
+                           "metà (A-1 e A-2): aggiungendo al gruppo A qualcuno\npuò passare all'altro sottogruppo.",
                            objectName="nota"))
         bt = QHBoxLayout()
         bt.addStretch()
@@ -1031,6 +1039,6 @@ class Modifica(QWidget):
         persone = self.persone[:p] + self.persone[p + 1:]
         nA = self.nA - (p < self.nA)
         self._applica(persone, nA, f"Tolta a mano il {datetime.now():%d/%m/%Y %H:%M}: {nome}, senza ricalcolare "
-                                   "(i suoi turni non ci sono piu: controlla le coperture).",
+                                   "(i suoi turni non ci sono più: controlla le coperture).",
                       f"Tolgo {nome}?\nI suoi turni spariscono da Turni.xlsx (mancheranno nelle coperture: le vedi "
                       "in rosa) e le sue richieste vanno in Richieste_backup_....xlsx.")

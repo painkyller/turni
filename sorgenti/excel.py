@@ -84,7 +84,7 @@ def _data(v):
 
 def _salva(wb, percorso):
     """Salva prima in un file a parte e poi lo mette al posto giusto: se il programma si chiude
-    a meta salvataggio, il file vecchio resta intatto."""
+    a metà salvataggio, il file vecchio resta intatto."""
     tmp = percorso[:-5] + "_in_salvataggio.xlsx"
     try:
         wb.save(tmp)
@@ -99,9 +99,9 @@ COLONNE_SERVIZIO = {"FESTIVITÀ", "FESTIVITA", "MATTINE", "POMERIGGI", "NOTTI", 
 
 
 def _colonne(ws, persone):
-    """Colonna di ogni persona nel foglio, cercata per NOME nella riga 4: cosi le richieste restano
-    alla persona giusta anche se l'ordine delle persone cambia. Se il nome non c'e (persona
-    rinominata) si usa la stessa posizione, ma solo se quella colonna non e di un'altra persona.
+    """Colonna di ogni persona nel foglio, cercata per NOME nella riga 4: così le richieste restano
+    alla persona giusta anche se l'ordine delle persone cambia. Se il nome non c'è (persona
+    rinominata) si usa la stessa posizione, ma solo se quella colonna non è di un'altra persona.
     -> ([colonna o None per ogni persona], [persone trovate per posizione], [persone non trovate])"""
     nomi = [codice(n) for n in persone]
     intest = [codice(ws.cell(4, c).value) for c in range(PRIMA_COL, max(ws.max_column, PRIMA_COL + len(persone)) + 1)]
@@ -177,8 +177,8 @@ _letti, _lucchetto = {}, threading.Lock()
 
 
 def _leggi_wb(percorso):
-    """File Excel letto solo per prenderne i valori. Se e gia stato letto e non e cambiato (stessa data e
-    grandezza) si riusa: nello stesso salvataggio Richieste.xlsx e Turni.xlsx si leggono piu volte.
+    """File Excel letto solo per prenderne i valori. Se è già stato letto e non è cambiato (stessa data e
+    grandezza) si riusa: nello stesso salvataggio Richieste.xlsx e Turni.xlsx si leggono più volte.
     Chi lo usa NON deve cambiarlo."""
     st = os.stat(percorso)
     chiave = os.path.normcase(os.path.abspath(percorso))
@@ -215,7 +215,7 @@ def _promemoria(nascosto, r, col, c):
 
 def leggi_richieste(percorso, cal, persone):
     """-> ({(p, i): codice}, [avvisi]). Contiene anche i desideri (M?, P?, S?, MP?, R?):
-    li separa chi calcola, cosi riscrivendo il file non si perdono."""
+    li separa chi calcola, così riscrivendo il file non si perdono."""
     fissi, avvisi = {}, []
     if not os.path.exists(percorso):
         return fissi, avvisi
@@ -236,7 +236,7 @@ def leggi_richieste(percorso, cal, persone):
                 if not c or _promemoria(nascosto, r, colonne[p], c):
                     continue
                 if c not in VALIDI:
-                    avvisi.append(f"{d:%d/%m/%Y} {nome}: '{c}' non e un codice valido (M, P, S, MP, PS, F, 104, VMI "
+                    avvisi.append(f"{d:%d/%m/%Y} {nome}: '{c}' non è un codice valido (M, P, S, MP, PS, F, 104, VMI "
                                   "oppure M?, P?, S?, MP?, R? se possibile): ignorato")
                     continue
                 fissi[p, cal.indice[d]] = c
@@ -247,7 +247,7 @@ def leggi_richieste(percorso, cal, persone):
         avvisi.append(f"In Richieste.xlsx non trovo per nome {', '.join(sorted(per_posizione))}: uso la colonna nella "
                       "stessa posizione. Usa 'Prepara richieste' per aggiornare i nomi.")
     if mancanti:
-        avvisi.append(f"In Richieste.xlsx non c'e la colonna di {', '.join(sorted(mancanti))}: per ora nessuna "
+        avvisi.append(f"In Richieste.xlsx non c'è la colonna di {', '.join(sorted(mancanti))}: per ora nessuna "
                       "richiesta. Usa 'Prepara richieste' per aggiungerla.")
     return fissi, avvisi
 
@@ -278,7 +278,7 @@ def richieste_perse(percorso, cal, persone):
 
 
 def scrivi_richieste(percorso, cal, persone, nA, fissi, calcolati=None):
-    """calcolati: {(p, i): codice} turni gia calcolati, messi in grigio nelle celle senza richiesta."""
+    """calcolati: {(p, i): codice} turni già calcolati, messi in grigio nelle celle senza richiesta."""
     calcolati = calcolati or {}
     wb = Workbook()
     wb.remove(wb.active)
@@ -288,7 +288,7 @@ def scrivi_richieste(percorso, cal, persone, nA, fissi, calcolati=None):
         _intestazione(ws, f"Richieste - {MESI[mese[1] - 1]} {mese[0]}",
                       "Scrivi SOLO quello che decidi tu: F ferie, 104 permesso, VMI visita medica, un turno fisso "
                       "M, P, S (notte), MP (lunga), PS (lunga col serale, solo a mano), oppure SE POSSIBILE M?, P?, S?, MP?, R? (riposo). "
-                      "C'e il menu a tendina. In GRIGIO i turni gia calcolati: sono solo da guardare, se ci "
+                      "C'è il menu a tendina. In GRIGIO i turni già calcolati: sono solo da guardare, se ci "
                       "scrivi sopra diventano richieste. Le celle vuote e grigie le riempie il programma.",
                       persone, nA, ["Festività"])
         tendina = DataValidation(type="list", formula1='"' + ",".join(VALIDI) + '"', allow_blank=True,
@@ -406,7 +406,7 @@ def importa_vecchio_file(percorso, cal, persone):
 
 # ======================== MODIFICA A MANO DEI TURNI CALCOLATI ========================
 def leggi_griglia(percorso, cal, persone):
-    """Turni gia calcolati da Turni.xlsx. -> ({(p, i): codice}, [mesi del periodo che mancano nel file],
+    """Turni già calcolati da Turni.xlsx. -> ({(p, i): codice}, [mesi del periodo che mancano nel file],
     [persone che non ci sono nel file])"""
     griglia, visti, assenti = {}, set(), set()
     for ws in _fogli_turni(percorso):
@@ -432,7 +432,7 @@ def leggi_griglia(percorso, cal, persone):
 
 
 def riga_calcolo(percorso):
-    """Dal foglio Avvisi di Turni.xlsx la riga "Calcolato il ..." dell'ultimo calcolo ('' se non c'e)."""
+    """Dal foglio Avvisi di Turni.xlsx la riga "Calcolato il ..." dell'ultimo calcolo ('' se non c'è)."""
     try:
         wb = load_workbook(percorso, read_only=True)
     except OSError:
@@ -634,10 +634,10 @@ def _riepilogo(wb, cal, persone, nA, dati, ore_prima=None):
             chi_alto = ", ".join(persone[p] for p in gruppo if par[p] == alto)
             chi_basso = ", ".join(persone[p] for p in gruppo if par[p] == basso)
             ws.cell(r, 1, f"Differenza di ore nel gruppo {nome}: {alto - basso:g}   "
-                          f"(di piu {chi_alto}: {alto:g}; di meno {chi_basso}: {basso:g})").font = Font(bold=True)
+                          f"(di più {chi_alto}: {alto:g}; di meno {chi_basso}: {basso:g})").font = Font(bold=True)
             r += 1
         ws.cell(r, 1, "Le assenze non si recuperano: nelle \"Ore per il pareggio\" ogni assenza conta come una "
-                      "mattina, cosi chi e stato assente non viene caricato di turni dopo.").font = Font(italic=True, size=9)
+                      "mattina, così chi è stato assente non viene caricato di turni dopo.").font = Font(italic=True, size=9)
         ws.column_dimensions["A"].width = 22
         for k in range(nP + 1):
             ws.column_dimensions[get_column_letter(2 + k)].width = 10

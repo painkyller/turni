@@ -14,7 +14,7 @@ TURNI_PAZIENTI = ("M", "P", "S")
 
 
 def leggi(percorso):
-    """-> {'2027-03-02': {'M': 17, 'P': 13, 'S': 8}} (vuoto se il file non c'e o e rovinato)."""
+    """-> {'2027-03-02': {'M': 17, 'P': 13, 'S': 8}} (vuoto se il file non c'è o è rovinato)."""
     try:
         with open(percorso, encoding="utf-8") as f:
             grezzi = json.load(f).get("pazienti", {})

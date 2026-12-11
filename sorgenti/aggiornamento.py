@@ -2,7 +2,7 @@
 
 Si aggiorna SOLO il programma (Turni.exe, la cartella _internal e LEGGIMI.txt): config.json, Richieste.xlsx,
 Turni.xlsx, Mesi e la memoria dei calcoli non si toccano mai.
-Per scaricare si usa curl.exe di Windows (c'e da Windows 10): Turni.exe non contiene la parte HTTPS di Python.
+Per scaricare si usa curl.exe di Windows (c'è da Windows 10): Turni.exe non contiene la parte HTTPS di Python.
 Per pubblicare una versione: cambiare VERSIONE, ricreare Turni.exe e mettere su GitHub una release con tag
 "v<VERSIONE>" e allegato Turni.zip (dentro: Turni.exe, _internal, LEGGIMI.txt).
 """
@@ -14,7 +14,7 @@ import sys
 import tempfile
 import zipfile
 
-VERSIONE = "2.1.0"
+VERSIONE = "2.1.1"
 INDIRIZZO = "https://api.github.com/repos/painkyller/turni/releases/latest"
 ALLEGATO = "Turni.zip"
 _SENZA_FINESTRA = 0x08000000          # CREATE_NO_WINDOW: curl non apre la finestra nera
@@ -38,7 +38,7 @@ def _curl(*argomenti, secondi=15):
     if not os.path.exists(curl):
         curl = shutil.which("curl") or ""
     if not curl:
-        raise ErroreAggiornamento("su questo computer manca curl.exe (serve Windows 10 o piu recente)")
+        raise ErroreAggiornamento("su questo computer manca curl.exe (serve Windows 10 o più recente)")
     try:
         r = subprocess.run([curl, "-sSfL", "--max-time", str(secondi), "-H", "User-Agent: Turni-aggiornamento",
                             *argomenti], capture_output=True, creationflags=_SENZA_FINESTRA)
@@ -47,14 +47,14 @@ def _curl(*argomenti, secondi=15):
     if r.returncode:
         errore = r.stderr.decode("utf-8", "replace").strip()
         if "404" in errore:
-            raise ErroreAggiornamento("su GitHub non c'e ancora nessuna versione pubblicata")
+            raise ErroreAggiornamento("su GitHub non c'è ancora nessuna versione pubblicata")
         raise ErroreAggiornamento("non riesco a collegarmi a internet o a GitHub"
                                   + (f" ({errore[:150]})" if errore else ""))
     return r.stdout
 
 
 def cerca():
-    """-> (versione, indirizzo dello zip, note) se c'e una versione piu nuova, altrimenti None."""
+    """-> (versione, indirizzo dello zip, note) se c'è una versione più nuova, altrimenti None."""
     indirizzo = os.environ.get("TURNI_AGGIORNAMENTI", INDIRIZZO)     # per le prove
     try:
         dati = json.loads(_curl("-H", "Accept: application/vnd.github+json", indirizzo, secondi=10))
@@ -93,13 +93,13 @@ def prepara(zip_):
         try:
             with zipfile.ZipFile(file_zip) as z:
                 if z.testzip() is not None:
-                    raise ErroreAggiornamento("il file scaricato e rovinato: riprova")
+                    raise ErroreAggiornamento("il file scaricato è rovinato: riprova")
                 for nome in z.namelist():                       # niente percorsi fuori dalla cartella
                     if nome.startswith(("/", "\\")) or ".." in nome.replace("\\", "/").split("/"):
-                        raise ErroreAggiornamento("il file scaricato non e valido")
+                        raise ErroreAggiornamento("il file scaricato non è valido")
                 z.extractall(nuovo)
         except zipfile.BadZipFile:
-            raise ErroreAggiornamento("il file scaricato non e valido: riprova")
+            raise ErroreAggiornamento("il file scaricato non è valido: riprova")
         os.remove(file_zip)
         if not (os.path.isfile(os.path.join(nuovo, "Turni.exe")) and os.path.isdir(os.path.join(nuovo, "_internal"))):
             raise ErroreAggiornamento("nel file scaricato mancano Turni.exe o la cartella _internal")

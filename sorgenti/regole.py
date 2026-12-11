@@ -2,29 +2,29 @@
 
 Le regole fisse sono descritte qui; i numeri modificabili stanno in config.json.
 
- 1. Si lavora dal lunedi al sabato; domeniche e giorni CHIUSI senza turni.
+ 1. Si lavora dal lunedì al sabato; domeniche e giorni CHIUSI senza turni.
     Nei festivi si lavora normalmente (sono solo segnati in rosso).
  2. Ogni giorno lavorativo: 5 mattine (M) e 5 pomeriggi (P); la lunga (MP) vale mattina + pomeriggio.
- 3. Notti (S) solo lunedi, mercoledi e venerdi: 2 persone; gli altri giorni nessuna notte.
+ 3. Notti (S) solo lunedì, mercoledì e venerdì: 2 persone; gli altri giorni nessuna notte.
  4. Dopo la notte, il giorno dopo si fa il pomeriggio.
  5. Mai lo stesso turno (M o P) in due giorni consecutivi.
  6. Al massimo 2 notti al mese a persona.
  7. Gruppo A (le prime persone) sempre in turno: fa le notti e 2 lunghe al mese, a settimane
     alterne: la stessa persona non fa lunghe in due settimane di fila, ne notti in due settimane di fila.
     Notti del gruppo A: esattamente 2 al mese a persona, al massimo una a settimana (quindi in
-    settimane diverse e non di fila). E la regola PRIORITARIA: pesa piu anche della copertura.
- 8. Gruppo B solo gli avanzi: le notti che il gruppo A non puo fare, una lunga solo se in quel
+    settimane diverse e non di fila). E la regola PRIORITARIA: pesa più anche della copertura.
+ 8. Gruppo B solo gli avanzi: le notti che il gruppo A non può fare, una lunga solo se in quel
     giorno mancano sia una mattina sia un pomeriggio, e i turni che il gruppo A non copre.
- 9. Lunga e notte mai nella stessa settimana (lunedi-domenica); al massimo una lunga a settimana.
+ 9. Lunga e notte mai nella stessa settimana (lunedì-domenica); al massimo una lunga a settimana.
 10. Ore e notti pareggiate sull'anno dentro ogni gruppo.
 11. Assenze solo a mano: F ferie, 104 permesso legge 104, VMI visita medica.
     Non contano nelle ore e non si recuperano. Cella vuota = la persona non lavora.
 12. I turni scritti a mano nelle richieste vengono sempre rispettati; se vanno contro
-    una regola, il risultato lo segnala in rosso (anche quando piu richieste insieme rendono
+    una regola, il risultato lo segnala in rosso (anche quando più richieste insieme rendono
     impossibili le regole sui giorni vicini: il calcolo non si ferma).
-13. Gruppo A: se il lunedi fa la mattina, il sabato della stessa settimana fa il pomeriggio;
-    se il lunedi fa il pomeriggio, il sabato fa la mattina (la regola non vale se il lunedi
-    o il sabato e un'assenza o un giorno senza turni).
+13. Gruppo A: se il lunedì fa la mattina, il sabato della stessa settimana fa il pomeriggio;
+    se il lunedì fa il pomeriggio, il sabato fa la mattina (la regola non vale se il lunedì
+    o il sabato è un'assenza o un giorno senza turni).
 14. Gruppo A: mai la lunga di sabato o in un giorno festivo.
 15. Gruppo A diviso in due sottogruppi, A-1 (persone 1-5) e A-2 (persone 6-10): ogni giorno chi
     del sottogruppo fa mattina o pomeriggio fa lo stesso turno dei compagni. Non vale per lunghe
@@ -32,13 +32,13 @@ Le regole fisse sono descritte qui; i numeri modificabili stanno in config.json.
 16. Mansioni blu, verde e arancione (mansioni.py): nei sottogruppi A-1 e A-2, tra chi fa lo
     stesso turno (M o P), ogni giorno UNA persona blu, UNA verde e UNA arancione; gli altri
     (con il sottogruppo al completo, 2 su 5) hanno mansione libera. Rotazione su tutti e 5:
-    blu -> verde -> arancione -> libera -> libera. In Turni.xlsx e il colore della cella
+    blu -> verde -> arancione -> libera -> libera. In Turni.xlsx è il colore della cella
     (libera = bianca).
     Per questo il calcolo cerca di avere almeno 3 persone del sottogruppo nello stesso turno
-    (regola morbida: conta piu di un riposo del gruppo A, meno di copertura, notti e lunghe).
+    (regola morbida: conta più di un riposo del gruppo A, meno di copertura, notti e lunghe).
 17. Richieste "se possibile" (desideri): M?, P?, S?, MP? = preferirebbe quel turno, R? = preferirebbe
     il riposo. Il calcolo li accontenta quando non va contro le altre regole; nel foglio Avvisi
-    c'e quanti sono stati accontentati e quali no. Un riposo chiesto con R? non e un'assenza:
+    c'è quanti sono stati accontentati e quali no. Un riposo chiesto con R? non è un'assenza:
     le ore vengono pareggiate nei giorni seguenti.
 
 I numeri del giorno (mattine, pomeriggi, notti) e i giorni delle notti stanno in config.json e si
@@ -107,7 +107,7 @@ NOMI_SOTTOGRUPPI = ("A-1", "A-2")
 
 
 def squadre_A(nA):
-    """Regola 15: il gruppo A e diviso in due sottogruppi, A-1 (prima meta) e A-2 (seconda meta)."""
+    """Regola 15: il gruppo A e diviso in due sottogruppi, A-1 (prima metà) e A-2 (seconda metà)."""
     meta = (nA + 1) // 2
     return [list(range(meta)), list(range(meta, nA))]
 
@@ -124,7 +124,7 @@ def leggi_mese(testo):
             raise ValueError
         return a, m
     except ValueError:
-        raise ErroreUtente(f"il mese \"{testo}\" non e valido: scrivilo come \"2027-01\"")
+        raise ErroreUtente(f"il mese \"{testo}\" non è valido: scrivilo come \"2027-01\"")
 
 
 def giorno_mese(testo):
@@ -139,11 +139,11 @@ def giorno_mese(testo):
         datetime.date(2024, m, g)
         return g, m
     except (ValueError, IndexError):
-        raise ErroreUtente(f"la data \"{testo}\" non e valida: scrivila come giorno-mese, es. \"25-12\"")
+        raise ErroreUtente(f"la data \"{testo}\" non è valida: scrivila come giorno-mese, es. \"25-12\"")
 
 
 def leggi_giorni_notte(valore):
-    """["lun", "mer", "ven"] oppure "lun, mer, ven" -> (0, 2, 4). La domenica non e ammessa."""
+    """["lun", "mer", "ven"] oppure "lun, mer, ven" -> (0, 2, 4). La domenica non è ammessa."""
     if isinstance(valore, str):
         valore = [t for t in valore.replace(";", ",").replace(" ", ",").split(",") if t.strip()]
     if not isinstance(valore, list):
@@ -171,7 +171,7 @@ def carica_config(cartella):
         with open(percorso, encoding="utf-8-sig") as f:
             cfg = json.load(f)
     except json.JSONDecodeError as e:
-        raise ErroreUtente(f"config.json non e scritto correttamente (riga {e.lineno}): controlla virgole e virgolette")
+        raise ErroreUtente(f"config.json non è scritto correttamente (riga {e.lineno}): controlla virgole e virgolette")
     for k, v in CONFIG_PREDEFINITO.items():
         cfg.setdefault(k, v)
     inizio, fine = leggi_mese(cfg["inizio"]), leggi_mese(cfg["fine"])
@@ -211,7 +211,7 @@ def carica_config(cartella):
         raise ErroreUtente("in config.json \"pazienti_per_infermiere\" deve essere almeno 1")
     for k in ("mattine_al_giorno", "pomeriggi_al_giorno", "notti_al_giorno"):
         if cfg[k] > len(persone):
-            raise ErroreUtente(f"in config.json \"{k}\" ({cfg[k]}) e piu delle persone ({len(persone)})")
+            raise ErroreUtente(f"in config.json \"{k}\" ({cfg[k]}) e più delle persone ({len(persone)})")
     cfg["_giorni_notte"] = leggi_giorni_notte(cfg["giorni_notte"])
     if cfg["notti_al_giorno"] and not cfg["_giorni_notte"]:
         raise ErroreUtente("in config.json ci sono notti al giorno ma nessun giorno delle notti (\"giorni_notte\")")

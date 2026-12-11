@@ -1,12 +1,12 @@
 """Motore del calcolo (OR-Tools CP-SAT).
 
 Si calcola un mese alla volta, in ordine. Ogni mese viene risolto INSIEME alla prima
-settimana del mese dopo ("sguardo avanti"): cosi le scelte di fine mese non mettono in
+settimana del mese dopo ("sguardo avanti"): così le scelte di fine mese non mettono in
 difficolta il mese successivo. Della soluzione si tiene solo il mese; la settimana dopo
-verra ricalcolata con il proprio mese.
+verrà ricalcolata con il proprio mese.
 
 Ogni regola di regole.py e un vincolo. La copertura (5 M, 5 P, notti) e "morbida":
-se e impossibile (troppe assenze, troppi turni scritti a mano) il calcolo va avanti e
+se è impossibile (troppe assenze, troppi turni scritti a mano) il calcolo va avanti e
 lo segnala, invece di fermarsi.
 """
 import hashlib
@@ -60,12 +60,12 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
                       con_mansioni=True, suggerimento=None, diagnosi=False, precedenti=None):
     """G: giorni della finestra (il mese + lo sguardo avanti); i primi n_mese sono il mese.
     fissi: {(p, k)} richieste; desideri: {(p, k): 'M?' ...} richieste "se possibile";
-    prima: {(p, delta)} giorni gia decisi prima della finestra;
-    prec: {p: (mezzore, notti, m_meno_p)} gia fatti nell'anno; regole: numeri di config.json.
+    prima: {(p, delta)} giorni già decisi prima della finestra;
+    prec: {p: (mezzore, notti, m_meno_p)} già fatti nell'anno; regole: numeri di config.json.
     con_mansioni: False = senza la regola delle 3 persone per sottogruppo (prima fase);
     suggerimento: {(p, k): codice} soluzione da cui partire (seconda fase);
     diagnosi: True = solo per capire quali richieste scritte a mano rendono il mese impossibile;
-    precedenti: {(p, k): codice} turni del mese gia fatti prima: ognuno cambiato costa P_CAMBIO (sostituzioni,
+    precedenti: {(p, k): codice} turni del mese già fatti prima: ognuno cambiato costa P_CAMBIO (sostituzioni,
     assenze improvvise: si cambia il meno possibile)."""
     lunghe_mese, max_notti = regole["lunghe_mese"], regole["max_notti"]
     nG, nP = len(G), len(persone)
@@ -87,7 +87,7 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
         return 1 if f(p, k) == PS else 0
 
     def richiesta(vincolo, p, k):
-        """Vincolo di una richiesta scritta a mano: nella diagnosi si puo "togliere"."""
+        """Vincolo di una richiesta scritta a mano: nella diagnosi si può "togliere"."""
         if diagnosi:
             lit = m.new_bool_var(f"rich{p}_{k}")
             vincolo.only_enforce_if(lit)
@@ -188,7 +188,7 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
             m.add(espr + manca - troppi == voluto)
             ob += [int(P_COPERTURA * peso_giorno[k]) * manca, int(P_COPERTURA * peso_giorno[k]) * troppi]
             if k < n_mese:
-                scoperti += [(manca, g.data, nome), (troppi, g.data, nome + " in piu")]
+                scoperti += [(manca, g.data, nome), (troppi, g.data, nome + " in più")]
 
     # giorni consecutivi: dopo la notte il pomeriggio; mai lo stesso M o P due giorni di fila
     for p in range(nP):
@@ -425,9 +425,9 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
 def _mancanze(i, per_riprovare=False):
     """Turni scoperti, notti e lunghe mancanti (pesati); quelli di chi ha assenze non contano.
     Le regole infrante per richieste in conflitto contano nella scelta tra due soluzioni, ma da
-    sole non fanno riprovare con piu tempo (di solito le hanno imposte le richieste stesse)."""
+    sole non fanno riprovare con più tempo (di solito le hanno imposte le richieste stesse)."""
     return (i.get("infrante", 0) * 1000 * (not per_riprovare)
-            + sum(v for _, n, v in i["scoperti"] if not n.endswith("in piu")) * 10
+            + sum(v for _, n, v in i["scoperti"] if not n.endswith("in più")) * 10
             + sum(v for p, v in i["notti_mancanti"] if p not in i["assenti"]) * 20
             + sum(v for p, v in i["lunghe_mancanti"] if p not in i["assenti"]))
 
@@ -435,7 +435,7 @@ def _mancanze(i, per_riprovare=False):
 def _risolvi_due_fasi(argomenti, secondi, precedenti=None):
     """Prima fase senza la regola delle mansioni (lunghe e notti vengono messe bene), seconda
     fase con tutte le regole partendo da quella soluzione. Si tiene la seconda, a meno che
-    abbia piu mancanze della prima."""
+    abbia più mancanze della prima."""
     r1, i1 = _risolvi_finestra(*argomenti, secondi * FRAZIONE_PRIMA_FASE, con_mansioni=False, precedenti=precedenti)
     if r1 is None:
         return _risolvi_finestra(*argomenti, secondi, precedenti=precedenti)
@@ -511,9 +511,9 @@ def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None, inizial
     memoria: {impronta: mese} dei calcoli precedenti (None = ricalcola tutto). I mesi calcolati
     ora vengono aggiunti; info["impronte"] = impronte usate in questo calcolo, in ordine.
     solo: (anno, mese) = si calcola solo quel mese; gli altri restano come in esistente ({(p, indice): codice},
-    i turni gia calcolati). Nei 7 giorni dopo il mese i turni gia calcolati restano fissi, cosi il mese si
+    i turni già calcolati). Nei 7 giorni dopo il mese i turni già calcolati restano fissi, così il mese si
     attacca bene a quello dopo (che non si ricalcola).
-    stabile: con solo, cambiare il meno possibile i turni gia fatti del mese (assenze improvvise, sostituzioni).
+    stabile: con solo, cambiare il meno possibile i turni già fatti del mese (assenze improvvise, sostituzioni).
     -> (griglia {(p, indice): codice}, info)"""
     persone, nA = cfg["persone"], cfg["gruppo_A"]
     nP = len(persone)
@@ -599,7 +599,7 @@ def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None, inizial
             else:
                 motivo = "manca un turno, una notte o una lunga"
             if avanzamento:
-                avanzamento(f"  {mese[1]:02d}/{mese[0]}: {motivo}, riprovo con piu tempo...")
+                avanzamento(f"  {mese[1]:02d}/{mese[0]}: {motivo}, riprovo con più tempo...")
             ris2, inf2 = _risolvi_due_fasi(argomenti, cfg["secondi_per_mese"] * volta, precedenti)
             inf2["tempo"] += inf["tempo"]
             if ris2 is not None and (ris is None or mancanze(inf2) <= mancanze(inf)):
@@ -613,7 +613,7 @@ def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None, inizial
             if inf["stato"] == "INFEASIBLE":
                 # quali richieste scritte a mano, insieme, rendono il mese impossibile
                 if avanzamento:
-                    avanzamento(f"  {mese[1]:02d}/{mese[0]} e impossibile: cerco le richieste in conflitto...")
+                    avanzamento(f"  {mese[1]:02d}/{mese[0]} è impossibile: cerco le richieste in conflitto...")
                 _, diag = _risolvi_finestra(*argomenti, max(30, cfg["secondi_per_mese"] * 3), diagnosi=True)
                 info["conflitto"] = [(persone[p], cal.giorni[finestra[k]].data, c) for p, k, c in diag["conflitto"]]
             return None, info

@@ -52,7 +52,7 @@ class GestionePazienti(QWidget):
         f1, self.s_paz, self.n_paz = stile.scheda("Pazienti nel mese", stile.ARANCIO)
         f2, self.s_giorni, self.n_giorni = stile.scheda("Giorni con i pazienti", stile.VERDE)
         f3, self.s_manca, self.n_manca = stile.scheda("Turni senza abbastanza infermieri", stile.ARANCIO)
-        f4, self.s_avanza, self.n_avanza = stile.scheda("Turni con infermieri in piu", stile.VERDE)
+        f4, self.s_avanza, self.n_avanza = stile.scheda("Turni con infermieri in più", stile.VERDE)
         for f in (f1, f2, f3, f4):
             f.setMinimumWidth(190)
             schede.addWidget(f)
@@ -131,6 +131,8 @@ class GestionePazienti(QWidget):
         self._riempio = True
         t = self.t
         self.giorni = self.cal.del_mese(self.mese())
+        if hasattr(self.finestra, "mese_mostrato"):
+            self.finestra.mese_mostrato(self.mese())
         colonne = ["Data", "Giorno", "Pazienti\nmattina", "Pazienti\npomeriggio", "Pazienti\nnotte",
                    "Servono\nmattina", "Servono\npomeriggio", "Servono\nnotte",
                    "Nei turni\nmattina", "Nei turni\npomeriggio", "Nei turni\nnotte"]
@@ -256,7 +258,7 @@ class GestionePazienti(QWidget):
                       if tp in self.dati.get(d, {})]
             if valori:
                 html.append(f"<p style='margin:2px 0'>{NOMI_TURNO[tp].capitalize()}: <b>{sum(valori)}</b> pazienti, "
-                            f"media {sum(valori) / len(valori):.1f} al giorno</p>")
+                            f"media {stile.numero(sum(valori) / len(valori), 1)} al giorno</p>")
         if griglia is None:
             html.append("<p style='color:#888'>I turni non sono ancora calcolati: dopo il calcolo qui si vede se "
                         "gli infermieri bastano.</p>")
@@ -269,7 +271,7 @@ class GestionePazienti(QWidget):
                             f"infermieri ({len(mancano)} turni)</p>" + "<br>".join(mancano))
             if avanzano:
                 html.append(f"<p style='color:{stile.ARANCIO_SC}; font-weight:700; margin-bottom:2px'>Infermieri "
-                            f"in piu ({len(avanzano)} turni)</p>" + "<br>".join(avanzano))
+                            f"in più ({len(avanzano)} turni)</p>" + "<br>".join(avanzano))
         self.testo.setHtml("".join(html))
 
     # ---------- scrittura ----------

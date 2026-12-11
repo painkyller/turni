@@ -9,7 +9,7 @@ calcolo, regole e file Excel sono gli stessi di prima.
 COME SI USA
 Doppio clic su Turni.exe: si apre la finestra del programma, a tutto schermo. A sinistra c'e la
 barra verde con le pagine e i comandi (tieni il mouse fermo su un comando: compare la spiegazione),
-a destra la pagina scelta e sotto i messaggi del programma. In fondo a destra il pulsante arancione
+a destra la pagina scelta e sotto i messaggi del programma. In cima alla barra, sotto PAGINE, si
 passa da "Modifica i turni" a "Gestione pazienti" e viceversa.
 
   PAGINE          "Modifica i turni"  -> i turni calcolati, un mese alla volta, da modificare a mano
@@ -32,7 +32,7 @@ passa da "Modifica i turni" a "Gestione pazienti" e viceversa.
   PROGRAMMA       "Impostazioni" -> periodo, gruppo A, infermieri al giorno, notti, lunghe, ore,
                   pazienti per infermiere e massimi, giorni chiusi, feste in piu (es. "29-06 Patrono"),
                   file dell'anno prima (controlla i valori prima di salvarli)
-                  "Aggiornamenti", tasto "?" (guida veloce), "Istruzioni" (questo file)
+                  "Aggiorna programma"; sotto il libro (questo file) e "?" (guida veloce)
 Nel riquadro "Messaggi" il programma scrive cosa sta facendo, gli avvisi e gli errori (in rosso).
 
 Passi:
@@ -120,8 +120,7 @@ CALENDARI PER IL TELEFONO
     "orari": {"M": "07:00-13:30", "P": "13:30-20:00", "S": "20:00-07:00", "MP": "07:00-20:00", "PS": "07:00-23:00"}
 
 PAZIENTI PER TURNO
-  Pagina "Gestione pazienti": il pulsante arancione in fondo a destra passa dalla tabella dei turni
-  alla pagina dei pazienti (e ripremuto torna ai turni). Per ogni giorno del mese: i pazienti di
+  Pagina "Gestione pazienti" (barra verde, sotto PAGINE; "Modifica i turni" torna ai turni). Per ogni giorno del mese: i pazienti di
   mattina, pomeriggio e notte (si scrivono qui), gli infermieri che servono (in grigio quelli delle
   impostazioni, dove i pazienti non sono scritti) e gli infermieri messi nei turni (in rosa se non
   sono quelli che servono); in fondo i totali del mese. A destra il riepilogo: pazienti del mese e
@@ -169,7 +168,7 @@ IMPOSTAZIONI (si cambiano dalla finestra; sono salvate in config.json)
 
 AGGIORNAMENTI DEL PROGRAMMA
   All'avvio il programma controlla da solo (in silenzio) se su internet c'e una versione nuova: se c'e,
-  chiede se installarla. Si puo controllare anche col comando "Aggiornamenti" nella barra
+  chiede se installarla. Si puo controllare anche col comando "Aggiorna programma" nella barra
   a sinistra (PROGRAMMA). La versione che hai e scritta nel titolo e in fondo alla barra.
   L'aggiornamento cambia solo il programma (Turni.exe, cartella _internal, LEGGIMI.txt): impostazioni,
   richieste, turni e mesi salvati non vengono toccati. Il programma si chiude e si riapre da solo; se

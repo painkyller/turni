@@ -1,6 +1,6 @@
 """Controllo indipendente: rilegge la griglia finale e verifica ogni regola.
 
-Non usa niente del motore di calcolo, cosi un errore nel motore non passa inosservato.
+Non usa niente del motore di calcolo, così un errore nel motore non passa inosservato.
 """
 from collections import defaultdict
 from datetime import timedelta
@@ -30,7 +30,7 @@ def verifica(cal, cfg, griglia, fissi, contesto):
         for p in range(nP):
             richiesto = fissi.get((p, i))
             if richiesto and turno(p, i) != richiesto:
-                segnala(i, p, f"la richiesta '{richiesto}' non e stata rispettata")
+                segnala(i, p, f"la richiesta '{richiesto}' non è stata rispettata")
             if not g.lavorativo and turno(p, i) in ("M", "P", "S", "MP", PS) and (p, i) not in fissi:
                 segnala(i, p, "turno in un giorno senza turni")
         if g.lavorativo:
@@ -53,7 +53,7 @@ def verifica(cal, cfg, griglia, fissi, contesto):
         for i, g in enumerate(G):
             ieri, oggi = turno(p, i - 1 if i else -1), turno(p, i)
             if notte(ieri) and g.lavorativo and oggi != "P":
-                segnala(i, p, f"dopo la notte c'e '{oggi or 'niente'}' invece del pomeriggio")
+                segnala(i, p, f"dopo la notte c'è '{oggi or 'niente'}' invece del pomeriggio")
             if oggi in ("M", "P") and oggi == ieri:
                 segnala(i, p, f"stesso turno {oggi} del giorno prima")
     # settimane
@@ -118,7 +118,7 @@ def verifica(cal, cfg, griglia, fissi, contesto):
             t_lun = turno(p, j) if j is not None else contesto.get((p, (G[0].data - lun).days), "")
             voluto = {"M": "P", "P": "M"}.get(t_lun)
             if voluto and t != voluto:
-                segnala(i, p, f"lunedi {lun:%d/%m} '{t_lun}', il sabato doveva essere '{voluto}' invece di '{t or 'niente'}'")
+                segnala(i, p, f"lunedì {lun:%d/%m} '{t_lun}', il sabato doveva essere '{voluto}' invece di '{t or 'niente'}'")
     # mesi
     numeri = {}
     for mese in cal.mesi:
@@ -214,7 +214,7 @@ def desideri_accontentati(cal, cfg, griglia, desideri):
 
 
 def spiega_scoperto(cal, cfg, griglia, fissi, i, nome, contesto=None):
-    """Regola 12 / avvisi: perche in un giorno mancano (o sono in piu) mattine, pomeriggi o notti.
+    """Regola 12 / avvisi: perché in un giorno mancano (o sono in più) mattine, pomeriggi o notti.
     Conta chi non poteva coprire il turno e per quale motivo. -> testo"""
     persone, G = cfg["persone"], cal.giorni
     g, nP = G[i], len(persone)
@@ -230,7 +230,7 @@ def spiega_scoperto(cal, cfg, griglia, fissi, i, nome, contesto=None):
     servono = vm + vp + vs
     presenti = nP - len(assenti)
     parti = []
-    if nome.endswith("in piu"):
+    if nome.endswith("in più"):
         parti.append(f"turni scritti a mano quel giorno: {', '.join(fissi_giorno) or 'nessuno'}")
     else:
         parti.append(f"presenti {presenti} su {nP} per {servono} turni ({vm} M + "

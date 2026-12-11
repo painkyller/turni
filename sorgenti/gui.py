@@ -209,6 +209,8 @@ class Finestra(QMainWindow):
         dv.addLayout(fondo)
         riga.addWidget(destra, 1)
 
+        for testo, tipo in getattr(self, "_in_attesa", []):
+            self.scrivi(testo, tipo)
         self.aggiorna_info()
         self.scrivi("Benvenuto in Turni: tieni il mouse fermo su un comando a sinistra per sapere a cosa serve.\n")
         QApplication.instance().applicationStateChanged.connect(
@@ -239,6 +241,9 @@ class Finestra(QMainWindow):
 
     # ---------- messaggi ----------
     def scrivi(self, testo, tipo=None):
+        if not hasattr(self, "log"):              # messaggi mentre la finestra si sta ancora costruendo
+            self._in_attesa = getattr(self, "_in_attesa", []) + [(testo, tipo)]
+            return
         c = self.log.textCursor()
         c.movePosition(QTextCursor.End)
         f = QTextCharFormat()

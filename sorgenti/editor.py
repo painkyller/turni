@@ -210,6 +210,12 @@ class Modifica(QWidget):
         except ErroreUtente as e:
             self._senza_turni(str(e))
             return
+        except Exception as e:          # file Excel rovinato o illeggibile: la finestra si apre lo stesso
+            turni._errore_imprevisto()
+            self._senza_turni("non riesco a leggere Turni.xlsx o Richieste.xlsx (forse sono rovinati: "
+                              f"{type(e).__name__}). Ricalcola i turni o rimetti Turni_precedente.xlsx; "
+                              "i dettagli sono in errori.log")
+            return
         self._usa(dati, mese)
 
     def _usa(self, dati, mese=None):

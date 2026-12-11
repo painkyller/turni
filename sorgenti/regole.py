@@ -20,7 +20,8 @@ Le regole fisse sono descritte qui; i numeri modificabili stanno in config.json.
 11. Assenze solo a mano: F ferie, 104 permesso legge 104, VMI visita medica.
     Non contano nelle ore e non si recuperano. Cella vuota = la persona non lavora.
 12. I turni scritti a mano nelle richieste vengono sempre rispettati; se vanno contro
-    una regola, il risultato lo segnala in rosso.
+    una regola, il risultato lo segnala in rosso (anche quando piu richieste insieme rendono
+    impossibili le regole sui giorni vicini: il calcolo non si ferma).
 13. Gruppo A: se il lunedi fa la mattina, il sabato della stessa settimana fa il pomeriggio;
     se il lunedi fa il pomeriggio, il sabato fa la mattina (la regola non vale se il lunedi
     o il sabato e un'assenza o un giorno senza turni).
@@ -48,9 +49,27 @@ import os
 
 TURNI = ("M", "P", "S", "MP")     # S = notte, MP = lunga (mattina + pomeriggio)
 ASSENZE = ("F", "104", "VMI")
-CODICI = TURNI + ASSENZE
+PS = "PS"           # lunga col serale, scritta solo a mano: conta come una lunga (MP) E una notte (S) insieme
+CODICI = TURNI + (PS,) + ASSENZE
 DESIDERI = ("M?", "P?", "S?", "MP?", "R?")    # regola 17: "se possibile"; R? = riposo
 VECCHI_CODICI = {"N": "S", "L": "MP", "V": "VMI"}     # codici delle versioni precedenti, letti come quelli nuovi
+
+
+def lunga(c):
+    """MP o PS: conta come lunga."""
+    return c in ("MP", PS)
+
+
+def notte(c):
+    """S o PS: conta come notte (serale)."""
+    return c in ("S", PS)
+
+
+def voluti(cfg, g):
+    """Infermieri che servono nel giorno g: (mattine, pomeriggi, notti). Dai pazienti scritti (g.voluti,
+    vedi pazienti.py) o, se mancano, dai numeri delle Impostazioni. Notti solo nei giorni delle notti."""
+    v = getattr(g, "voluti", None) or (cfg["mattine_al_giorno"], cfg["pomeriggi_al_giorno"], cfg["notti_al_giorno"])
+    return v[0], v[1], v[2] if g.notte else 0
 
 # valori predefiniti: quelli usati davvero sono in config.json
 MATTINE_AL_GIORNO = 5
@@ -68,6 +87,9 @@ CONFIG_PREDEFINITO = {
     "mattine_al_giorno": MATTINE_AL_GIORNO,
     "pomeriggi_al_giorno": POMERIGGI_AL_GIORNO,
     "notti_al_giorno": NOTTI_AL_GIORNO,
+    "pazienti_per_infermiere": 4,     # con i pazienti scritti: infermieri = pazienti / 4 arrotondato per eccesso
+    "max_pazienti_turno": 22,         # pazienti al massimo di mattina o di pomeriggio
+    "max_pazienti_notte": 8,
     "giorni_notte": [NOMI_GIORNI_BREVI[d] for d in GIORNI_NOTTE],
     "lunghe_al_mese_gruppo_A": 2,
     "max_notti_al_mese": 2,
@@ -162,7 +184,7 @@ def carica_config(cartella):
     if len({p.upper() for p in persone}) != len(persone):
         raise ErroreUtente("in config.json ci sono due persone con lo stesso nome")
     nA = cfg["gruppo_A"]
-    if not isinstance(nA, int) or not 1 <= nA <= len(persone):
+    if isinstance(nA, bool) or not isinstance(nA, int) or not 1 <= nA <= len(persone):
         raise ErroreUtente(f"in config.json \"gruppo_A\" deve essere un numero tra 1 e {len(persone)}")
     if not isinstance(cfg["ore"], dict):
         raise ErroreUtente("in config.json \"ore\" va scritto come {\"M\": 5.5, \"P\": 5.5, \"S\": 5.5, \"MP\": 11}")
@@ -171,17 +193,35 @@ def carica_config(cartella):
             cfg["ore"][nuovo] = cfg["ore"].pop(vecchio)
     for s in TURNI:
         v = cfg["ore"].get(s)
-        if not isinstance(v, (int, float)) or v <= 0:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
             raise ErroreUtente(f"in config.json mancano o sono sbagliate le ore del turno {s}")
+        if abs(v * 2 - round(v * 2)) > 1e-9:          # il calcolo conta in mezz'ore
+            raise ErroreUtente(f"le ore del turno {s} ({v}) devono essere a mezz'ore, es. 5.5 o 6")
+    cfg["ore"][PS] = cfg["ore"]["MP"] + cfg["ore"]["S"]       # lunga col serale = lunga + notte
     for k in ("lunghe_al_mese_gruppo_A", "max_notti_al_mese", "secondi_per_mese",
-              "mattine_al_giorno", "pomeriggi_al_giorno", "notti_al_giorno"):
-        if not isinstance(cfg[k], (int, float)) or cfg[k] < 0:
-            raise ErroreUtente(f"in config.json \"{k}\" deve essere un numero")
+              "mattine_al_giorno", "pomeriggi_al_giorno", "notti_al_giorno",
+              "pazienti_per_infermiere", "max_pazienti_turno", "max_pazienti_notte"):
+        v = cfg[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0 or v != int(v):
+            raise ErroreUtente(f"in config.json \"{k}\" deve essere un numero intero")
+        cfg[k] = int(v)
+    if cfg["secondi_per_mese"] < 1:
+        raise ErroreUtente("in config.json \"secondi_per_mese\" deve essere almeno 1")
+    if cfg["pazienti_per_infermiere"] < 1:
+        raise ErroreUtente("in config.json \"pazienti_per_infermiere\" deve essere almeno 1")
     for k in ("mattine_al_giorno", "pomeriggi_al_giorno", "notti_al_giorno"):
-        cfg[k] = int(cfg[k])
         if cfg[k] > len(persone):
             raise ErroreUtente(f"in config.json \"{k}\" ({cfg[k]}) e piu delle persone ({len(persone)})")
     cfg["_giorni_notte"] = leggi_giorni_notte(cfg["giorni_notte"])
+    if cfg["notti_al_giorno"] and not cfg["_giorni_notte"]:
+        raise ErroreUtente("in config.json ci sono notti al giorno ma nessun giorno delle notti (\"giorni_notte\")")
+    for k in ("file_richieste", "file_turni", "file_mesi_precedenti"):
+        nome = cfg[k]
+        if not isinstance(nome, str) or (k != "file_mesi_precedenti" and not nome.strip()):
+            raise ErroreUtente(f"in config.json \"{k}\" deve essere il nome di un file")
+        cfg[k] = nome = nome.strip()
+        if nome and not nome.lower().endswith(".xlsx"):
+            raise ErroreUtente(f"in config.json \"{k}\" ({nome}) deve essere un file .xlsx")
     cfg["_inizio"], cfg["_fine"] = inizio, fine
     cfg["_chiusi"] = {giorno_mese(t) for t in cfg["giorni_chiusi"]}
     try:

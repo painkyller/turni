@@ -9,19 +9,23 @@ Ogni regola di regole.py e un vincolo. La copertura (5 M, 5 P, notti) e "morbida
 se e impossibile (troppe assenze, troppi turni scritti a mano) il calcolo va avanti e
 lo segnala, invece di fermarsi.
 """
+import hashlib
 import os
+import sys
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 
 from ortools.sat.python import cp_model
 
-from regole import ASSENZE, TURNI, squadre_A
+from regole import ASSENZE, PS, TURNI, lunga, notte, squadre_A
 
 GIORNI_AVANTI = 7
+RIPOSO_FISSO = "R!"        # "desiderio" interno: la persona non lavora (giorni dopo il mese con "Calcola un solo mese")
 PER_MANSIONI = 3           # regola 16: blu, verde e arancione -> almeno 3 persone per turno nel sottogruppo
 
 # pesi dell'obiettivo: piu alto = piu importante
-P_NOTTE_A = 200_000        # persona del gruppo A con meno di 2 notti nel mese (regola prioritaria)
+P_REGOLA = 10_000_000      # regola 12: regola fissa infranta per colpa di richieste scritte a mano vicine
+P_NOTTE_A = 200_000       # persona del gruppo A con meno di 2 notti nel mese (regola prioritaria)
 P_COPERTURA = 100_000      # manca (o e in piu) una mattina, un pomeriggio o una notte
 P_LUNGA_A = 5_000          # persona del gruppo A con meno lunghe del dovuto nel mese
 P_MANSIONI = 2_000         # per ogni persona che manca per avere 3 dello stesso sottogruppo nello stesso turno
@@ -74,6 +78,11 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
     def f(p, k):
         return fissi.get((p, k), "")
 
+    # PS = lunga col serale, solo scritta a mano: nel modello e una lunga (x MP = 1) piu una notte "in piu"
+    # che conta nella copertura, nelle notti, nelle ore e nelle regole delle notti
+    def serale(p, k):
+        return 1 if f(p, k) == PS else 0
+
     def richiesta(vincolo, p, k):
         """Vincolo di una richiesta scritta a mano: nella diagnosi si puo "togliere"."""
         if diagnosi:
@@ -83,6 +92,25 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
 
     ob = []
 
+    # regola 12: le richieste scritte a mano si rispettano sempre. Le regole fisse sui giorni vicini
+    # (giorni consecutivi, regola 13, sottogruppi) diventano "quasi obbligatorie" per chi ha una
+    # richiesta entro una settimana: se le richieste insieme le rendono impossibili, il calcolo va
+    # avanti e il controllo finale segnala in rosso, invece di fermarsi con "mese impossibile".
+    # (solo i turni scritti a mano: un'assenza da sola non puo rendere impossibili queste regole)
+    vicini, infrante = set(), []
+    for (p, k), c in fissi.items():
+        if k < nG and (c in TURNI or c == PS):
+            vicini.update((p, j) for j in range(max(0, k - 7), min(nG, k + 8)))
+
+    def regola(vincolo, p, *giorni):
+        """Vincolo di una regola fissa: morbido (con P_REGOLA) se la persona ha richieste vicine."""
+        if diagnosi or not any((p, k) in vicini for k in giorni):
+            return
+        infranta = m.new_bool_var(f"infranta{p}_{giorni[0]}_{len(ob)}")
+        vincolo.only_enforce_if(infranta.Not())
+        ob.append(P_REGOLA * infranta)
+        infrante.append(infranta)
+
     # celle: un solo turno; richieste; nessun turno automatico se non si lavora
     for p in range(nP):
         for k, g in enumerate(G):
@@ -91,10 +119,12 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
                 richiesta(m.add(lav(p, k) == 0), p, k)
             elif f(p, k) in TURNI:
                 richiesta(m.add(x[p, k, f(p, k)] == 1), p, k)
+            elif f(p, k) == PS:
+                richiesta(m.add(x[p, k, "MP"] == 1), p, k)
             elif not g.lavorativo:
                 m.add(lav(p, k) == 0)
             # regola 14: gruppo A, mai la lunga di sabato o nei festivi
-            if p < nA and (g.data.weekday() == 5 or g.festa) and f(p, k) != "MP":
+            if p < nA and (g.data.weekday() == 5 or g.festa) and not lunga(f(p, k)):
                 m.add(x[p, k, "MP"] == 0)
 
     # regola 15: squadre del gruppo A (prime meta e seconda meta): chi della squadra fa M o P
@@ -106,8 +136,8 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
             mattina = m.new_bool_var(f"squadra{squadra[0]}_{k}")      # 1 = mattina, 0 = pomeriggio
             for p in squadra:
                 if not f(p, k):
-                    m.add(x[p, k, "M"] <= mattina)
-                    m.add(x[p, k, "P"] <= 1 - mattina)
+                    regola(m.add(x[p, k, "M"] <= mattina), p, k)
+                    regola(m.add(x[p, k, "P"] <= 1 - mattina), p, k)
 
     # regola 16: per coprire le 3 mansioni (blu, verde, arancione) ogni giorno almeno 3 persone
     # del sottogruppo fanno M o P (con la regola 15 fanno tutte lo stesso turno). Lunghe, notti e
@@ -130,7 +160,10 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
         if k >= nG or not G[k].lavorativo or f(p, k):
             continue
         peso = int(P_DESIDERIO * peso_giorno[k])
-        if d == "R?":
+        if d == RIPOSO_FISSO:
+            m.add(lav(p, k) == 0)
+            senza_riposo.add((p, k))
+        elif d == "R?":
             ob.append(peso * lav(p, k))
             senza_riposo.add((p, k))
         else:
@@ -141,10 +174,12 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
     for k, g in enumerate(G):
         if not g.lavorativo:
             continue
+        # quanti servono: dai pazienti del giorno (pazienti.py) o dai numeri delle Impostazioni
+        vm, vp, vs = getattr(g, "voluti", None) or (regole["mattine"], regole["pomeriggi"], regole["notti"])
         for nome, espr, voluto in (
-                ("mattine", sum(x[p, k, "M"] + x[p, k, "MP"] for p in range(nP)), regole["mattine"]),
-                ("pomeriggi", sum(x[p, k, "P"] + x[p, k, "MP"] for p in range(nP)), regole["pomeriggi"]),
-                ("notti", sum(x[p, k, "S"] for p in range(nP)), regole["notti"] if g.notte else 0)):
+                ("mattine", sum(x[p, k, "M"] + x[p, k, "MP"] for p in range(nP)), vm),
+                ("pomeriggi", sum(x[p, k, "P"] + x[p, k, "MP"] for p in range(nP)), vp),
+                ("notti", sum(x[p, k, "S"] + serale(p, k) for p in range(nP)), vs if g.notte else 0)):
             manca = m.new_int_var(0, max(voluto, 0), f"manca_{nome}_{k}")
             troppi = m.new_int_var(0, nP, f"troppi_{nome}_{k}")
             m.add(espr + manca - troppi == voluto)
@@ -157,16 +192,16 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
         for k in range(nG - 1):
             entrambi = f(p, k) and f(p, k + 1)
             if G[k + 1].lavorativo and not entrambi:
-                m.add(x[p, k + 1, "P"] >= x[p, k, "S"])
+                regola(m.add(x[p, k + 1, "P"] >= x[p, k, "S"] + serale(p, k)), p, k, k + 1)
             for s in ("M", "P"):
                 if not (f(p, k) == s and f(p, k + 1) == s):
-                    m.add(x[p, k, s] + x[p, k + 1, s] <= 1)
+                    regola(m.add(x[p, k, s] + x[p, k + 1, s] <= 1), p, k, k + 1)
         ieri = prima.get((p, 1), "")
         if not f(p, 0):
-            if ieri == "S" and G[0].lavorativo:
-                m.add(x[p, 0, "P"] == 1)
+            if notte(ieri) and G[0].lavorativo:
+                regola(m.add(x[p, 0, "P"] == 1), p, 0)
             if ieri in ("M", "P"):
-                m.add(x[p, 0, ieri] == 0)
+                regola(m.add(x[p, 0, ieri] == 0), p, 0)
 
     # settimane: al massimo una lunga; mai lunga e notte insieme (contando i giorni prima)
     settimane = defaultdict(list)
@@ -181,12 +216,12 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
             L0 = S0 = 0
             if lun == G[0].settimana:
                 for delta in range(1, wd0 + 1):
-                    L0 += prima.get((p, delta), "") == "MP"
-                    S0 += prima.get((p, delta), "") == "S"
-            fL = sum(f(p, k) == "MP" for k in giorni)
-            fS = sum(f(p, k) == "S" for k in giorni)
+                    L0 += lunga(prima.get((p, delta), ""))
+                    S0 += notte(prima.get((p, delta), ""))
+            fL = sum(lunga(f(p, k)) for k in giorni)
+            fS = sum(notte(f(p, k)) for k in giorni)
             nL = sum(x[p, k, "MP"] for k in giorni)
-            nS = sum(x[p, k, "S"] for k in giorni)
+            nS = sum(x[p, k, "S"] + serale(p, k) for k in giorni)
             m.add(nL + L0 <= max(1, L0 + fL))
             if p < nA:                      # gruppo A: al massimo una notte a settimana
                 m.add(nS + S0 <= max(1, S0 + fS))
@@ -198,18 +233,19 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
             if S0:
                 m.add(haS == 1)
             if (L0 or fL) and (S0 or fS):
-                # conflitto gia scritto a mano: non se ne aggiungono altri (lo segnala il controllo)
+                # lunga e notte gia scritte a mano (anche una PS, che e tutte e due): nessun'altra lunga
+                # o notte nella settimana (un conflitto vero lo segnala il controllo)
                 for k in giorni:
                     for s in ("MP", "S"):
-                        if f(p, k) != s:
+                        if f(p, k) not in (s, PS):
                             m.add(x[p, k, s] == 0)
             else:
                 m.add(haL + haS <= 1)
             ha[lun] = (haL, haS, bool(L0 or fL), bool(S0 or fS))
         # regola 7: gruppo A, lunghe a settimane alterne e notti a settimane alterne
         if p < nA:
-            prec_L = any(prima.get((p, d), "") == "MP" for d in range(wd0 + 1, wd0 + 8))
-            prec_S = any(prima.get((p, d), "") == "S" for d in range(wd0 + 1, wd0 + 8))
+            prec_L = any(lunga(prima.get((p, d), "")) for d in range(wd0 + 1, wd0 + 8))
+            prec_S = any(notte(prima.get((p, d), "")) for d in range(wd0 + 1, wd0 + 8))
             for n, lun in enumerate(lunedi):
                 haL, haS, fissaL, fissaS = ha[lun]
                 if n == 0:
@@ -236,12 +272,12 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
                 gia = prima.get((p, (G[0].data - lun).days), "")
                 for a, b in (("M", "P"), ("P", "M")):
                     if gia == a and not f(p, ks):
-                        m.add(x[p, ks, b] == 1)
+                        regola(m.add(x[p, ks, b] == 1), p, ks)
                 continue
             if not G[km].lavorativo or f(p, km) in ASSENZE or (f(p, km) and f(p, ks)):
                 continue
             for a, b in (("M", "P"), ("P", "M")):
-                m.add(x[p, ks, b] >= x[p, km, a])
+                regola(m.add(x[p, ks, b] >= x[p, km, a]), p, km, ks)
 
     # per mese (anche la parte di mese dopo nello sguardo avanti): notti massime, lunghe
     lunghe_mancanti, notti_mancanti = [], []
@@ -252,9 +288,10 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
     for mese, giorni in per_mese.items():
         e_il_mese = giorni[0] < n_mese
         for p in range(nP):
-            fN = sum(f(p, k) == "S" for k in giorni)
-            fL = sum(f(p, k) == "MP" for k in giorni)
-            m.add(sum(x[p, k, "S"] for k in giorni) <= max(max_notti, fN))
+            fN = sum(notte(f(p, k)) for k in giorni)
+            fL = sum(lunga(f(p, k)) for k in giorni)
+            notti_mese = sum(x[p, k, "S"] + serale(p, k) for k in giorni)
+            m.add(notti_mese <= max(max_notti, fN))
             tot_L = sum(x[p, k, "MP"] for k in giorni)
             m.add(tot_L <= max(lunghe_mese, fL))
             if e_il_mese and p < nA:
@@ -266,7 +303,7 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
                 lunghe_mancanti.append((manca, p))
                 # gruppo A: esattamente max_notti notti nel mese (prioritaria)
                 manca_s = m.new_int_var(0, max_notti, f"mancaS{p}")
-                m.add(sum(x[p, k, "S"] for k in giorni) + manca_s >= max_notti)
+                m.add(notti_mese + manca_s >= max_notti)
                 ob.append(P_NOTTE_A * manca_s)
                 notti_mancanti.append((manca_s, p))
 
@@ -277,11 +314,16 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
                 r = m.new_bool_var(f"riposo{p}_{k}")
                 m.add(lav(p, k) + r == 1)
                 ob.append(int(P_RIPOSO_A * peso_giorno[k]) * r)
+    # regola 8: la lunga del gruppo B costa (P_LUNGA_B) e una mattina o un pomeriggio in piu costa
+    # P_COPERTURA, quindi una lunga del gruppo B "senza che manchino una mattina e un pomeriggio" non
+    # conviene mai. NON aggiungere un vincolo apposta: anche scritto in modo leggero cambia la ricerca
+    # e il risultato peggiora (prova dell'08/12/2026: 113-135 riposi del gruppo A invece di 70).
+    # La regola resta nel controllo finale (verifica.py), che la segnala in rosso.
     for p in B:
         for k in range(nG):
             if f(p, k) != "S":
                 ob.append(int(P_NOTTE_B * peso_giorno[k]) * x[p, k, "S"])
-            if f(p, k) != "MP":
+            if not lunga(f(p, k)):
                 ob.append(int(P_LUNGA_B * peso_giorno[k]) * x[p, k, "MP"])
 
     # equita dall'inizio dell'anno (solo i giorni del mese; un'assenza vale una mattina)
@@ -290,9 +332,11 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
         h0, n0, mp0 = prec[p]
         credito = sum(ore["M"] for k in range(n_mese) if G[k].lavorativo and f(p, k) in ASSENZE)
         tot_ore[p] = m.new_int_var(0, 1_000_000, f"ore{p}")
-        m.add(tot_ore[p] == h0 + credito + sum(ore[s] * x[p, k, s] for k in range(n_mese) for s in TURNI))
+        serali = sum(serale(p, k) for k in range(n_mese))
+        m.add(tot_ore[p] == h0 + credito + ore["S"] * serali
+              + sum(ore[s] * x[p, k, s] for k in range(n_mese) for s in TURNI))
         tot_notti[p] = m.new_int_var(0, 10_000, f"notti{p}")
-        m.add(tot_notti[p] == n0 + sum(x[p, k, "S"] for k in range(n_mese)))
+        m.add(tot_notti[p] == n0 + serali + sum(x[p, k, "S"] for k in range(n_mese)))
         squilibrio = m.new_int_var(0, 10_000, f"mp{p}")
         m.add_abs_equality(squilibrio, mp0 + sum(x[p, k, "M"] - x[p, k, "P"] for k in range(n_mese)))
         ob.append(P_MP * squilibrio)
@@ -344,7 +388,7 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
     ris = {}
     for p in range(nP):
         for k in range(n_mese):
-            if f(p, k) in ASSENZE:
+            if f(p, k) in ASSENZE or f(p, k) == PS:
                 ris[p, k] = f(p, k)
             else:
                 ris[p, k] = next((s for s in TURNI if solver.value(x[p, k, s])), "")
@@ -355,14 +399,18 @@ def _risolvi_finestra(G, n_mese, persone, nA, ore, fissi, desideri, prima, prec,
         "lunghe_mancanti": [(p, solver.value(v)) for v, p in lunghe_mancanti if solver.value(v)],
         "notti_mancanti": [(p, solver.value(v)) for v, p in notti_mancanti if solver.value(v)],
         "assenti": assenti,
+        "infrante": sum(solver.value(v) for v in infrante),
         "tutto": {(p, k): next((s for s in TURNI if solver.value(x[p, k, s])), "")
                   for p in range(nP) for k in range(nG)},
     }
 
 
-def _mancanze(i):
-    """Turni scoperti, notti e lunghe mancanti (pesati); quelli di chi ha assenze non contano."""
-    return (sum(v for _, n, v in i["scoperti"] if not n.endswith("in piu")) * 10
+def _mancanze(i, per_riprovare=False):
+    """Turni scoperti, notti e lunghe mancanti (pesati); quelli di chi ha assenze non contano.
+    Le regole infrante per richieste in conflitto contano nella scelta tra due soluzioni, ma da
+    sole non fanno riprovare con piu tempo (di solito le hanno imposte le richieste stesse)."""
+    return (i.get("infrante", 0) * 1000 * (not per_riprovare)
+            + sum(v for _, n, v in i["scoperti"] if not n.endswith("in piu")) * 10
             + sum(v for p, v in i["notti_mancanti"] if p not in i["assenti"]) * 20
             + sum(v for p, v in i["lunghe_mancanti"] if p not in i["assenti"]))
 
@@ -383,9 +431,71 @@ def _risolvi_due_fasi(argomenti, secondi):
     return r2, i2
 
 
-def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None):
+# ======================== MEMORIA DEI MESI GIA CALCOLATI ========================
+# Il calcolo e ripetibile: con gli stessi dati di partenza un mese viene sempre uguale. Allora
+# di ogni mese si ricorda il risultato, con una "impronta" di TUTTO quello che lo determina:
+# giorni, persone, richieste e desideri del mese e dello sguardo avanti, le 2 settimane prima
+# (cioe il risultato dei mesi precedenti), il pareggio dall'inizio anno, i numeri di config.json,
+# i secondi di calcolo e il programma stesso. Se l'impronta e uguale, il mese si riprende dalla
+# memoria invece di ricalcolarlo: cambiando una richiesta di ottobre si ricalcolano solo
+# settembre (lo sguardo avanti arriva in ottobre), ottobre e i mesi dopo, se cambiano.
+
+def _impronta_programma():
+    """Cambia se cambia il programma: i sorgenti del calcolo (o Turni.exe) e OR-Tools."""
+    h = hashlib.sha256()
+    if getattr(sys, "frozen", False):
+        file = [sys.executable]
+    else:
+        qui = os.path.dirname(os.path.abspath(__file__))
+        file = [os.path.join(qui, n) for n in ("motore.py", "regole.py", "calendario.py")]
+    for f in file:
+        try:
+            with open(f, "rb") as fp:
+                h.update(fp.read())
+        except OSError:
+            h.update(f.encode())
+    from ortools import __version__ as versione_ortools
+    h.update(f"{versione_ortools}|{PROCESSORI}|{RIPETIBILE}".encode())
+    return h.hexdigest()
+
+
+def _impronta_mese(programma, argomenti, secondi):
+    G, n_mese, persone, nA, ore, fissi, desideri, prima, prec, regole = argomenti
+    dati = (programma, secondi, n_mese, tuple(persone), nA, sorted(ore.items()),
+            [(g.data, g.festa, g.chiuso, g.notte, getattr(g, "voluti", None)) for g in G],
+            sorted(fissi.items()), sorted(desideri.items()), sorted(prima.items()),
+            sorted(prec.items()), sorted(regole.items()))
+    return hashlib.sha256(repr(dati).encode()).hexdigest()
+
+
+def _in_memoria(ris, inf):
+    """Risultato di un mese -> dati semplici da salvare in un file JSON."""
+    return {"ris": [[p, k, c] for (p, k), c in sorted(ris.items())],
+            "stato": inf["stato"],
+            "scoperti": [[d.isoformat(), nome, n] for d, nome, n in inf["scoperti"]],
+            "lunghe_mancanti": [list(t) for t in inf["lunghe_mancanti"]],
+            "notti_mancanti": [list(t) for t in inf["notti_mancanti"]]}
+
+
+def _da_memoria(dati):
+    ris = {(p, k): c for p, k, c in dati["ris"]}
+    return ris, {"stato": dati["stato"], "tempo": 0.0,
+                 "scoperti": [(date.fromisoformat(d), nome, n) for d, nome, n in dati["scoperti"]],
+                 "lunghe_mancanti": [tuple(t) for t in dati["lunghe_mancanti"]],
+                 "notti_mancanti": [tuple(t) for t in dati["notti_mancanti"]]}
+
+
+def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None, iniziali=None, memoria=None,
+            solo=None, esistente=None):
     """fissi: {(p, indice_giorno): codice}; contesto: {(p, delta)} giorni prima del periodo;
-    desideri: {(p, indice_giorno): 'M?' | 'P?' | 'S?' | 'MP?' | 'R?'} (regola 17).
+    desideri: {(p, indice_giorno): 'M?' | 'P?' | 'S?' | 'MP?' | 'R?'} (regola 17);
+    iniziali: {p: {"M", "P", "S", "MP", "assenze": volte}} dei mesi dello stesso anno prima del
+    periodo (regola 10, se il periodo non parte da gennaio);
+    memoria: {impronta: mese} dei calcoli precedenti (None = ricalcola tutto). I mesi calcolati
+    ora vengono aggiunti; info["impronte"] = impronte usate in questo calcolo, in ordine.
+    solo: (anno, mese) = si calcola solo quel mese; gli altri restano come in esistente ({(p, indice): codice},
+    i turni gia calcolati). Nei 7 giorni dopo il mese i turni gia calcolati restano fissi, cosi il mese si
+    attacca bene a quello dopo (che non si ricalcola).
     -> (griglia {(p, indice): codice}, info)"""
     persone, nA = cfg["persone"], cfg["gruppo_A"]
     nP = len(persone)
@@ -395,14 +505,29 @@ def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None):
               "notti": cfg["notti_al_giorno"]}
     desideri = desideri or {}
     griglia = {}
-    info = {"tempo": 0.0, "scoperti": [], "lunghe_mancanti": [], "notti_mancanti": [], "mesi_non_ottimi": []}
+    info = {"tempo": 0.0, "scoperti": [], "lunghe_mancanti": [], "notti_mancanti": [], "mesi_non_ottimi": [],
+            "impronte": [], "ripresi": 0}
+    programma = _impronta_programma() if memoria is not None else None
     anno, prec = None, {}
     for mese in cal.mesi:
         idx = cal.del_mese(mese)
         avanti = list(range(idx[-1] + 1, min(idx[-1] + 1 + GIORNI_AVANTI, len(cal.giorni))))
         finestra = idx + avanti
         if mese[0] != anno:                              # anno nuovo: il pareggio riparte
+            primo = anno is None
             anno, prec = mese[0], {p: (0, 0, 0) for p in range(nP)}
+            if primo and iniziali:                       # mesi dello stesso anno prima del periodo
+                for p, t in iniziali.items():
+                    prec[p] = (sum(t[s] * ore[s] for s in TURNI) + t["assenze"] * ore["M"],
+                               t["S"], t["M"] - t["P"])
+        if solo is not None and mese != solo:            # mese da non ricalcolare: resta com'era
+            for i in idx:
+                for p in range(nP):
+                    c = esistente.get((p, i), "")
+                    if c:
+                        griglia[p, i] = c
+            _pareggio_mese(cal, idx, griglia, prec, ore, nP)
+            continue
         prima = {}
         for delta in range(1, 15):          # 2 settimane: servono per le settimane alterne
             j = idx[0] - delta
@@ -412,7 +537,29 @@ def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None):
                     prima[p, delta] = c
         loc = {(p, k): fissi[p, i] for k, i in enumerate(finestra) for p in range(nP) if (p, i) in fissi}
         loc_d = {(p, k): desideri[p, i] for k, i in enumerate(finestra) for p in range(nP) if (p, i) in desideri}
+        if solo is not None:              # i giorni dopo il mese restano come sono (il mese dopo non si ricalcola)
+            for k in range(len(idx), len(finestra)):
+                i = finestra[k]
+                if not cal.giorni[i].lavorativo:
+                    continue
+                for p in range(nP):
+                    if (p, k) not in loc:
+                        c = esistente.get((p, i), "")
+                        loc_d.pop((p, k), None)
+                        if c:
+                            loc[p, k] = c          # come un turno scritto a mano
+                        else:
+                            loc_d[p, k] = RIPOSO_FISSO
         argomenti = ([cal.giorni[i] for i in finestra], len(idx), persone, nA, ore, loc, loc_d, prima, prec, regole)
+        impronta = _impronta_mese(programma, argomenti, cfg["secondi_per_mese"]) if memoria is not None else ""
+        if memoria is not None and impronta in memoria:
+            ris, inf = _da_memoria(memoria[impronta])
+            info["ripresi"] += 1
+            info["impronte"].append(impronta)
+            _aggiungi_mese(cal, idx, mese, ris, inf, griglia, info, prec, ore, persone, nP)
+            if avanzamento:
+                avanzamento(f"  {mese[1]:02d}/{mese[0]}: uguale al calcolo precedente, ripreso senza ricalcolarlo")
+            continue
         ris, inf = _risolvi_due_fasi(argomenti, cfg["secondi_per_mese"])
         # si riprova con piu tempo (2 e poi 4 volte) se non ha trovato nessuna soluzione nel tempo,
         # o se mancano turni, notti o lunghe senza la prova che sia il meglio possibile.
@@ -424,7 +571,7 @@ def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None):
                 if inf["stato"] == "INFEASIBLE":
                     break
                 motivo = "nessuna soluzione trovata nel tempo"
-            elif inf["stato"] == "OPTIMAL" or not mancanze(inf):
+            elif inf["stato"] == "OPTIMAL" or not mancanze(inf, per_riprovare=True):
                 break
             else:
                 motivo = "manca un turno, una notte o una lunga"
@@ -447,24 +594,38 @@ def calcola(cal, cfg, fissi, contesto, avanzamento=print, desideri=None):
                 _, diag = _risolvi_finestra(*argomenti, max(30, cfg["secondi_per_mese"] * 3), diagnosi=True)
                 info["conflitto"] = [(persone[p], cal.giorni[finestra[k]].data, c) for p, k, c in diag["conflitto"]]
             return None, info
-        for (p, k), c in ris.items():
-            griglia[p, idx[k]] = c
-        info["tempo"] += inf["tempo"]
-        info["scoperti"] += inf["scoperti"]
-        info["lunghe_mancanti"] += [(persone[p], mese, n) for p, n in inf["lunghe_mancanti"]]
-        info["notti_mancanti"] += [(persone[p], mese, n) for p, n in inf["notti_mancanti"]]
-        if inf["stato"] != "OPTIMAL":
-            info["mesi_non_ottimi"].append(mese)
-        for p in range(nP):
-            h, n, mp = prec[p]
-            for i in idx:
-                c = griglia[p, i]
-                h += ore.get(c, 0) + (ore["M"] if c in ASSENZE and cal.giorni[i].lavorativo else 0)
-                n += c == "S"
-                mp += (c == "M") - (c == "P")
-            prec[p] = (h, n, mp)
+        if memoria is not None:
+            memoria[impronta] = _in_memoria(ris, inf)
+            info["impronte"].append(impronta)
+        _aggiungi_mese(cal, idx, mese, ris, inf, griglia, info, prec, ore, persone, nP)
         if avanzamento:
             avanzamento(f"  {mese[1]:02d}/{mese[0]} calcolato in {inf['tempo']:.0f} s"
                         + ("" if inf["stato"] == "OPTIMAL" else " (migliore trovata nel tempo)"))
     info["tempo"] = round(info["tempo"], 1)
     return griglia, info
+
+
+def _aggiungi_mese(cal, idx, mese, ris, inf, griglia, info, prec, ore, persone, nP):
+    """Mette il mese nella griglia, aggiorna avvisi e pareggio dall'inizio anno (prec)."""
+    for (p, k), c in ris.items():
+        griglia[p, idx[k]] = c
+    info["tempo"] += inf["tempo"]
+    info["scoperti"] += inf["scoperti"]
+    info["lunghe_mancanti"] += [(persone[p], mese, n) for p, n in inf["lunghe_mancanti"]]
+    info["notti_mancanti"] += [(persone[p], mese, n) for p, n in inf["notti_mancanti"]]
+    if inf["stato"] != "OPTIMAL":
+        info["mesi_non_ottimi"].append(mese)
+    _pareggio_mese(cal, idx, griglia, prec, ore, nP)
+
+
+def _pareggio_mese(cal, idx, griglia, prec, ore, nP):
+    """Aggiunge il mese al pareggio dall'inizio anno (prec: ore, notti, mattine meno pomeriggi)."""
+    for p in range(nP):
+        h, n, mp = prec[p]
+        for i in idx:
+            c = griglia.get((p, i), "")
+            h += (ore["MP"] + ore["S"] if c == PS else ore.get(c, 0)) + (
+                ore["M"] if c in ASSENZE and cal.giorni[i].lavorativo else 0)
+            n += notte(c)
+            mp += (c == "M") - (c == "P")
+        prec[p] = (h, n, mp)

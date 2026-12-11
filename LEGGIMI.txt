@@ -3,35 +3,120 @@ TURNI
 
 Programma per calcolare i turni. Funziona su qualsiasi PC Windows a 64 bit senza installare
 niente: copia TUTTA la cartella (Turni.exe da solo non basta, servono i file in _internal).
+Dalla versione 2.0 la finestra e nuova (barra verde a sinistra, turni come pillole colorate);
+calcolo, regole e file Excel sono gli stessi di prima.
 
 COME SI USA
-Doppio clic su Turni.exe: si apre la finestra del programma.
+Doppio clic su Turni.exe: si apre la finestra del programma, a tutto schermo. A sinistra c'e la
+barra verde con le pagine e i comandi (tieni il mouse fermo su un comando: compare la spiegazione),
+a destra la pagina scelta e sotto i messaggi del programma. In fondo a destra il pulsante arancione
+passa da "Modifica i turni" a "Gestione pazienti" e viceversa.
 
-  1. Richieste    "Prepara / aggiorna le richieste"  -> crea Richieste.xlsx per il periodo scelto
-                  "Apri le richieste (Excel)"
-                  "Importa assenze dal vecchio file..." -> scegli il vecchio Excel con le macro
-  2. Calcolo      "CALCOLA I TURNI" -> crea Turni.xlsx e lo apre (qualche minuto, con la barra
+  PAGINE          "Modifica i turni"  -> i turni calcolati, un mese alla volta, da modificare a mano
+                  "Gestione pazienti" -> i pazienti di ogni turno e gli infermieri che servono
+  RICHIESTE       "Prepara le richieste" -> crea Richieste.xlsx per il periodo scelto
+                  "Apri le richieste" (in Excel)
+                  "Importa assenze" -> scegli il vecchio Excel con le macro
+  CALCOLO         "CALCOLA I TURNI" -> crea Turni.xlsx e lo apre (qualche minuto, con la barra
                   di avanzamento in basso)
-                  "Apri i turni calcolati (Excel)"
-  3. Salva un mese a parte
-                  scegli il mese nell'elenco e "Salva il mese e aprilo": crea
-                  Mesi\Turni Gennaio 2027.xlsx (solo quel mese, con conteggi e totali)
-  Impostazioni    "Periodo, persone, regole..." -> cambia periodo, nomi, gruppo A, notti, lunghe,
-                  ore, giorni chiusi, feste in piu (es. "29-06 Patrono"), file dell'anno prima
-                  (controlla i valori prima di salvarli)
+                  "Calcola un solo mese" -> ricalcola solo il mese scelto; gli altri restano come
+                  sono (il mese si attacca a quello prima e cerca di non cambiare la prima settimana
+                  del mese dopo, che non si ricalcola: se diventa rossa controllala). Serve aver gia
+                  calcolato tutto il periodo almeno una volta.
+                  "Apri i turni (Excel)"
+  MESI A PARTE    scegli il mese nell'elenco e "Salva il mese": crea Mesi\Turni Gennaio 2027.xlsx
+                  (solo quel mese, con conteggi e totali) e lo apre; "Cartella Mesi" la apre
+  PROGRAMMA       "Impostazioni" -> periodo, gruppo A, infermieri al giorno, notti, lunghe, ore,
+                  pazienti per infermiere e massimi, giorni chiusi, feste in piu (es. "29-06 Patrono"),
+                  file dell'anno prima (controlla i valori prima di salvarli)
+                  "Controlla aggiornamenti", "Istruzioni" (questo file)
 Nel riquadro "Messaggi" il programma scrive cosa sta facendo, gli avvisi e gli errori (in rosso).
 
 Passi:
-  a) La prima volta apri "Periodo, persone, regole..." e controlla periodo e nomi.
+  a) La prima volta apri "Impostazioni" e controlla periodo e nomi (i nomi si scrivono
+     li solo finche non ci sono turni calcolati; dopo si cambiano nella pagina "Modifica i turni").
   b) "Prepara le richieste", poi "Apri le richieste": in Richieste.xlsx scrivi SOLO quello che decidi tu
         F = ferie      104 = permesso legge 104      VMI = visita medica
         oppure un turno fisso: M, P, S (notte), MP (lunga)   (c'e il menu a tendina nelle celle)
+        PS = lunga col serale, solo a mano: il programma non la mette mai da solo. Conta come una
+             lunga E una notte insieme: copre mattina, pomeriggio e notte del giorno, ore = lunga +
+             notte, conta nelle lunghe e nelle notti del mese, il giorno dopo pomeriggio, nessun'altra
+             lunga o notte nella stessa settimana, settimane alterne per lunghe e notti.
         oppure SE POSSIBILE: M?, P?, S?, MP? (preferirebbe quel turno), R? (preferirebbe il riposo)
      Le celle vuote le riempie il programma. Salva e chiudi Excel.
+     Se i turni sono gia calcolati, nelle celle libere li vedi in GRIGIO: sono solo da guardare e non
+     contano come richieste. Se scrivi sopra a una cella grigia un codice diverso, la cella torna bianca
+     e diventa una richiesta. (Il grigio si aggiorna dopo ogni calcolo, con "Prepara" e con "Apri le richieste".)
   c) "CALCOLA I TURNI": calcola e apre Turni.xlsx.
-     Per cambiare qualcosa modifica Richieste.xlsx e ricalcola (non modificare Turni.xlsx).
+     Per cambiare qualcosa modifica Richieste.xlsx e ricalcola, oppure cambiali nella pagina
+     "Modifica i turni" (non modificare Turni.xlsx direttamente in Excel).
      Il risultato del calcolo di prima resta in Turni_precedente.xlsx.
      Con le stesse richieste e impostazioni il risultato e sempre lo stesso.
+     Per questo i mesi che non cambiano NON si ricalcolano: si riprendono dal calcolo di prima
+     (Turni_memoria.json). Se cambi una richiesta di ottobre, si rifanno solo settembre (guarda
+     anche la prima settimana di ottobre), ottobre e i mesi dopo: il calcolo e molto piu veloce.
+     Se cambi le impostazioni o il programma, si ricalcola tutto da solo.
+
+MODIFICA I TURNI A MANO
+  Nella pagina "Modifica i turni" ci sono i turni calcolati in una tabella, un mese alla volta
+  (< e > per cambiare mese). In alto le schede: giorni coperti, regole non rispettate, ore medie del
+  gruppo A, modifiche da salvare. I turni sono pillole colorate col colore della mansione. Prima del primo calcolo la tabella e vuota. Clic su una cella -> scegli M, P, S, MP,
+  PS (lunga col serale), F, 104, VMI o vuota.
+  Piu veloce: mouse sopra la cella e un tasto: M, P, S, L (lunga), F, V (visita), 1 (104),
+  Canc (vuota). Ctrl+Z annulla l'ultima modifica, Ctrl+S salva.
+  A ogni modifica il programma ricontrolla SUBITO tutte le regole: le celle fuori regola diventano
+  rosse, le colonne M P S rosa se la copertura del giorno e sbagliata, a destra c'e l'elenco
+  dei problemi del mese. Le mansioni (colori) si aggiornano da sole. Il resto dei turni non cambia:
+  non si ricalcola niente.
+  Mouse sopra una cella rossa: a destra, in "Cella sotto il mouse", c'e il motivo.
+  Grassetto = scritto a mano; sottolineato con un puntino arancione = modifica non ancora salvata. "Annulla questa modifica" (nel menu della cella),
+  Ctrl+Z o "Annulla le modifiche" per tornare indietro.
+  Su una cella scritta a mano (grassetto) il menu ha anche "Togli la richiesta scritta a mano":
+  il turno resta, ma al prossimo calcolo il programma puo cambiarlo.
+  "Salva": i turni vanno in Turni.xlsx (quello di prima resta in Turni_precedente.xlsx) e le
+  modifiche in Richieste.xlsx come turni scritti a mano, cosi restano anche quando ricalcoli.
+  I mesi modificati si salvano anche nella cartella Mesi (Mesi\Turni <mese> <anno>.xlsx, rifatto
+  se c'era gia). Una cella svuotata diventa R? (riposo se possibile). Prima di salvare chiudi Turni.xlsx e
+  Richieste.xlsx in Excel.
+  Se ci sono modifiche non salvate e premi un pulsante a sinistra (calcolo, richieste, impostazioni)
+  o chiudi il programma, chiede se salvarle prima. Dopo un calcolo la tabella si aggiorna da sola;
+  anche tornando al programma dopo aver salvato Richieste.xlsx in Excel.
+  La tabella si adatta (testo piu grande o piu piccolo) cosi
+  si vede tutto il mese senza scorrere; si riadatta se cambi la grandezza della finestra.
+  Zoom a mano: Ctrl+rotella del mouse sulla tabella o i pulsanti - e + in alto ("Adatta" o Ctrl+0
+  torna ad adattarla alla finestra).
+  Clic sul nome in cima alla colonna: si apre una finestrella per cambiarlo e si salva subito;
+  turni e richieste restano alla stessa persona. (Il calcolo dopo rifa tutti i mesi, perche i nomi
+  sono cambiati.)
+  "+ Persona" / "Togli persona" in alto (oppure clic destro sul nome): cambia le persone
+  senza ricalcolare e salva subito (config.json, Turni.xlsx, Richieste.xlsx). I turni degli altri
+  restano uguali; chi e nuovo parte con la colonna vuota (riempila a mano o ricalcola); i turni di
+  chi e tolto spariscono (controlla le coperture in rosa) e le sue richieste vanno in
+  Richieste_backup_....xlsx. Nel gruppo A la persona nuova va in fondo al gruppo A: siccome il
+  gruppo A si divide a meta (A-1 e A-2), prima di confermare il programma mostra i sottogruppi.
+
+PAZIENTI PER TURNO
+  Pagina "Gestione pazienti": il pulsante arancione in fondo a destra passa dalla tabella dei turni
+  alla pagina dei pazienti (e ripremuto torna ai turni). Per ogni giorno del mese: i pazienti di
+  mattina, pomeriggio e notte (si scrivono qui), gli infermieri che servono (in grigio quelli delle
+  impostazioni, dove i pazienti non sono scritti) e gli infermieri messi nei turni (in rosa se non
+  sono quelli che servono); in fondo i totali del mese. A destra il riepilogo: pazienti del mese e
+  media al giorno, i turni dove mancano infermieri e quelli dove ce ne sono in piu. "Svuota il
+  mese" cancella i pazienti scritti in quel mese. Si puo usare anche prima di calcolare i turni.
+  I pazienti si possono scrivere anche nella tabella dei turni:
+  Nella pagina "Modifica i turni", a destra dei conteggi M P S, ci sono le colonne arancioni
+  Paz M, Paz P e Paz S: scrivi quanti pazienti ci sono in quel turno e premi Invio (o Tab, o clicca
+  altrove). Il numero si salva subito in Pazienti.json, anche senza premere Salva; Esc rimette il
+  numero di prima; cancellandolo torna il valore normale.
+  Infermieri che servono = pazienti diviso 4, arrotondato per eccesso: 17 pazienti = 5 infermieri,
+  13 = 4, 22 = 6; di notte 8 = 2. Al massimo 22 pazienti di mattina o di pomeriggio e 8 di notte.
+  Paz S si scrive solo nei giorni delle notti (negli altri e grigio).
+  Dove i pazienti non sono scritti valgono i numeri delle impostazioni (5 mattine, 5 pomeriggi,
+  2 notti). La lunga (MP) conta sia per la mattina che per il pomeriggio, come sempre.
+  Scrivere i pazienti non cambia i turni da soli: i conteggi M P S diventano rosa con
+  "presenti/servono" (es. 5/6) dove manca o avanza qualcuno. Per adattare i turni usa
+  "Calcola un solo mese" (o "CALCOLA I TURNI"): il calcolo mette esattamente gli infermieri che
+  servono, giorno per giorno. Anche in Turni.xlsx le coperture rosa seguono i pazienti.
 
 Primo avvio su un PC nuovo: Windows puo dire "Windows ha protetto il PC" perche Turni.exe
 non e firmato. Clicca "Ulteriori informazioni" e poi "Esegui comunque".
@@ -43,14 +128,29 @@ IMPOSTAZIONI (si cambiano dalla finestra; sono salvate in config.json)
   "gruppo_A"                  quante persone sono nel gruppo A
   "ore"                       ore di M, P, S, MP
   "mattine_al_giorno", "pomeriggi_al_giorno", "notti_al_giorno"
-                              quanti turni servono ogni giorno (5, 5, 2)
+                              quanti turni servono ogni giorno (5, 5, 2) dove non sono scritti i pazienti
+  "pazienti_per_infermiere"   pazienti per infermiere (4): infermieri = pazienti / 4 per eccesso
+  "max_pazienti_turno", "max_pazienti_notte"
+                              pazienti al massimo in un turno di mattina o pomeriggio (22) e di notte (8)
   "giorni_notte"              giorni con le notti, es. ["lun", "mer", "ven"]
   "lunghe_al_mese_gruppo_A"   lunghe al mese per il gruppo A (2)
   "max_notti_al_mese"         notti massime al mese a persona (2)
   "giorni_chiusi"             giorni senza turni ogni anno, es. ["01-01", "25-12"]
   "feste_extra"               feste in piu, es. [{"data": "29-06", "nome": "Santi Pietro e Paolo"}]
-  "file_mesi_precedenti"      per l'anno nuovo: il Turni.xlsx dell'anno prima (vedi sotto)
-  "secondi_per_mese"          tempo di calcolo per mese (20 = circa 5 minuti per 13 mesi)
+  "file_mesi_precedenti"      per l'anno nuovo: il Turni.xlsx dell'anno prima (vedi sotto); se il periodo
+                              non parte da gennaio, da qui si leggono anche i mesi dello stesso anno
+                              prima del periodo, cosi il pareggio (regola 10) conta tutto l'anno
+  "secondi_per_mese"          tempo di calcolo per mese, almeno 1 (20 = circa 5 minuti per 13 mesi)
+  Le ore dei turni vanno a mezz'ore (es. 5.5, 6); i nomi dei file devono finire con .xlsx.
+
+AGGIORNAMENTI DEL PROGRAMMA
+  All'avvio il programma controlla da solo (in silenzio) se su internet c'e una versione nuova: se c'e,
+  chiede se installarla. Si puo controllare anche col comando "Controlla aggiornamenti" nella barra
+  a sinistra (PROGRAMMA). La versione che hai e scritta nel titolo e in fondo alla barra.
+  L'aggiornamento cambia solo il programma (Turni.exe, cartella _internal, LEGGIMI.txt): impostazioni,
+  richieste, turni e mesi salvati non vengono toccati. Il programma si chiude e si riapre da solo; se
+  qualcosa va storto rimette la versione di prima (dettagli in %TEMP%\turni_aggiornamento.log).
+  Senza internet non succede niente: il programma funziona come sempre.
 
 ANNO NUOVO
   Rinomina il vecchio Turni.xlsx (es. Turni_2027.xlsx), scrivi quel nome in
@@ -70,12 +170,16 @@ REGOLE
      (la stessa persona non fa lunghe in due settimane di fila, ne notti in due settimane di fila).
      Le notti (S) del gruppo A sono 2 al mese a persona, in due settimane diverse e non di fila:
      e la regola PRIORITARIA (viene prima di tutte le altre; meno di 2 solo se ci sono assenze).
-  8. Gruppo B solo gli avanzi (le notti che il gruppo A non puo fare; lunghe solo se servono).
+  8. Gruppo B solo gli avanzi (le notti che il gruppo A non puo fare; una lunga solo se in quel
+     giorno, senza di lei, mancano sia una mattina sia un pomeriggio).
   9. Lunga e notte mai nella stessa settimana; al massimo una lunga a settimana.
  10. Ore e notti pareggiate sull'anno dentro ogni gruppo.
  11. Assenze (F, 104, VMI) solo a mano: non contano nelle ore e non si recuperano.
  12. Le richieste scritte a mano sono sempre rispettate; se vanno contro una regola,
      in Turni.xlsx la cella e in rosso scuro con scritta gialla e il foglio Avvisi spiega il problema.
+     Anche quando piu richieste insieme rendono impossibili le regole sui giorni vicini (es. lunedi M
+     e venerdi P scritti a mano: il sabato non puo essere ne P per la regola 5 ne M per la regola 13)
+     il calcolo va avanti e segnala in rosso.
  13. Ogni persona del gruppo A se il lunedì ha il turno di mattina il sabato della stessa settimana deve avere il turno di pomeriggio, se il lunedì ha il turno di pomeriggio il sabato della stessa settimana ha il turno di mattina.
  14. Ogni persona del gruppo A non deve avere la lunga di sabato o festivi.
  15. Il gruppo A e diviso in due sottogruppi: A-1 (persone 1-5) e A-2 (persone 6-10). Ogni giorno
@@ -125,13 +229,26 @@ SE QUALCOSA NON VA
   - Chiudendo la finestra durante il calcolo il programma chiede conferma; i file gia
     salvati non si rovinano.
   - Errore imprevisto: i dettagli sono in errori.log.
+  - Togliendo una persona dall'elenco, "Prepara / aggiorna le richieste" salva prima le sue richieste
+    in Richieste_backup_....xlsx.
+
+RIGA DI COMANDO (facoltativa)
+  Dal Prompt dei comandi, nella cartella del programma:
+    start /wait Turni.exe calcola [--apri]     calcola senza aprire la finestra
+                                               (--da-zero = rifa tutti i mesi, senza riprenderli)
+    start /wait Turni.exe richieste            prepara / aggiorna Richieste.xlsx
+    start /wait Turni.exe mese 2027-01 [--apri]   salva un mese a parte
+  I messaggi compaiono nel Prompt dei comandi.
 
 CARTELLA
   Turni.exe, _internal   il programma (non toccare _internal)
   config.json            impostazioni
   Richieste.xlsx         le tue richieste
   Turni.xlsx             il risultato (tutti i mesi)
+  Pazienti.json          i pazienti per turno scritti nella tabella (vedi PAZIENTI PER TURNO)
   Turni_precedente.xlsx  il risultato del calcolo di prima (si sostituisce a ogni calcolo)
+  Turni_memoria.json     i mesi gia calcolati, per non rifarli (si puo cancellare: il calcolo
+                         dopo rifara tutti i mesi)
   Mesi                   i mesi salvati a parte (si crea la prima volta)
   sorgenti               il codice Python e "Crea Turni.exe.bat" per rifare l'exe dopo una modifica
                          (sorgenti\upx\upx.exe comprime le DLL: senza, il programma occupa circa

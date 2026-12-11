@@ -1,184 +1,315 @@
-"""Finestra del programma Turni (si apre con doppio clic su Turni.exe)."""
+"""Turni - finestra del programma in Qt (PySide6). Si apre con doppio clic su Turni.exe.
+
+A sinistra la barra verde con i comandi e le pagine; a destra la pagina scelta (Modifica i turni o
+Gestione pazienti) e sotto i messaggi del programma. In fondo lo stato, la barra di avanzamento e il
+pulsante per passare da una pagina all'altra. Calcolo e motore sono gli stessi di Turni.
+"""
 import json
 import os
-import queue
 import re
 import sys
 import threading
-import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+import traceback
+from datetime import datetime
 
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPixmap, QTextCharFormat, QTextCursor, QFont, QPainter
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
+                               QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar,
+                               QPushButton, QSplitter, QStackedWidget, QTextEdit, QVBoxLayout, QWidget)
+
+import aggiornamento
+import stile
 import turni
 from excel import mesi_calcolati
 from regole import NOMI_GIORNI_BREVI, TURNI, ErroreUtente, carica_config, leggi_giorni_notte
 
-TITOLO = "Turni"
-SFONDO = "#f4f6f8"
+GUIDA = {
+    "Prepara le richieste": "Crea Richieste.xlsx per il periodo scelto (o lo aggiorna se cambi periodo o persone), "
+                            "tenendo quello che hai gia scritto; nelle celle libere mette in grigio i turni gia calcolati.",
+    "Apri le richieste": "Apre Richieste.xlsx: scrivi SOLO quello che decidi tu. F ferie, 104 permesso, VMI visita "
+                         "medica, un turno fisso M, P, S (notte), MP (lunga), PS (lunga col serale, solo a mano), "
+                         "oppure \"se possibile\" M?, P?, S?, MP?, R? (riposo). Poi salva e chiudi Excel.",
+    "Importa assenze": "Prende ferie, permessi, visite e turni in grassetto dal vecchio Excel con le macro e li mette "
+                       "in Richieste.xlsx.",
+    "CALCOLA I TURNI": "Calcola i turni di tutto il periodo rispettando regole e richieste, crea Turni.xlsx e lo "
+                       "apre. I mesi che non sono cambiati si riprendono dal calcolo di prima.",
+    "Calcola un solo mese": "Ricalcola solo il mese che scegli; gli altri mesi restano come sono. Serve aver gia "
+                            "calcolato tutto il periodo.",
+    "Apri i turni (Excel)": "Apre Turni.xlsx: un foglio per mese, Riepilogo e Avvisi.",
+    "Modifica i turni": "La tabella dei turni del mese, da modificare a mano.",
+    "Gestione pazienti": "Pazienti di ogni turno, infermieri che servono (pazienti / 4) e infermieri nei turni.",
+    "Salva il mese": "Crea Mesi\\Turni <mese> <anno>.xlsx con solo il mese scelto sopra, pronto da stampare.",
+    "Cartella Mesi": "Apre la cartella con i mesi salvati a parte.",
+    "Impostazioni": "Primo e ultimo mese, gruppo A, turni al giorno, notti, lunghe, ore, giorni chiusi, feste, "
+                    "file dell'anno prima e tempo di calcolo.",
+    "Controlla aggiornamenti": "Guarda su internet se c'e una versione nuova del programma e chiede se installarla "
+                               "(lo fa anche da solo all'avvio). Impostazioni, richieste e turni non si toccano.",
+    "Istruzioni": "Apre LEGGIMI.txt con le istruzioni complete e tutte le regole dei turni.",
+}
+
+
+class Ponte(QObject):
+    """Porta i messaggi dei lavori in sottofondo alla finestra (nel suo thread)."""
+    messaggio = Signal(str, object)
 
 
 class _Uscita:
     """Manda tutto quello che il programma scrive con print() nella finestra."""
 
-    def __init__(self, coda):
-        self.coda = coda
+    def __init__(self, ponte):
+        self.ponte = ponte
 
     def write(self, testo):
         if testo:
-            self.coda.put(("testo", testo))
+            self.ponte.messaggio.emit("testo", testo)
 
     def flush(self):
         pass
 
 
-class Finestra:
-    def __init__(self, root):
-        self.root = root
-        self.coda = queue.Queue()
+def _icona():
+    """Icona della finestra: quadrato verde con la T arancione."""
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QColor(stile.VERDE))
+    p.setPen(Qt.NoPen)
+    p.drawRoundedRect(2, 2, 60, 60, 14, 14)
+    f = QFont("Segoe UI", 34)
+    f.setBold(True)
+    p.setFont(f)
+    p.setPen(QColor(stile.ARANCIO))
+    p.drawText(pm.rect(), Qt.AlignCenter, "T")
+    p.end()
+    return QIcon(pm)
+
+
+class Finestra(QMainWindow):
+    def __init__(self):
+        super().__init__()
         self.occupato = False
-        self.mesi_totali = 0
-        self.mesi_fatti = 0
-        sys.stdout = sys.stderr = _Uscita(self.coda)
-        root.report_callback_exception = self.errore_finestra
-        root.protocol("WM_DELETE_WINDOW", self.chiudi)
+        self.cerco_aggiornamenti = False
+        self._esco = False                      # True = chiusura per l'aggiornamento (niente domande)
+        self.mesi_totali = self.mesi_fatti = 0
+        self.ponte = Ponte()
+        self.ponte.messaggio.connect(self.ricevi)
+        sys.stdout = sys.stderr = _Uscita(self.ponte)
+        sys.excepthook = self.errore_finestra
+        self.setWindowTitle(f"{stile.TITOLO} - versione {aggiornamento.VERSIONE}")
+        self.setWindowIcon(_icona())
+        self.resize(1400, 860)
+        self.setMinimumSize(1100, 680)
+        self.comandi = []                       # fermi durante i lavori
 
-        root.title(TITOLO)
-        root.geometry("920x730")
-        root.minsize(780, 670)
-        root.configure(bg=SFONDO)
-        stile = ttk.Style(root)
-        if "vista" in stile.theme_names():
-            stile.theme_use("vista")
-        stile.configure("Titolo.TLabel", font=("Segoe UI", 18, "bold"), background=SFONDO)
-        stile.configure("Coordinatore.TLabel", font=("Segoe UI", 16, "italic"), background=SFONDO,
-                        foreground="#1f4e79")
-        stile.configure("Info.TLabel", font=("Segoe UI", 10), background=SFONDO, foreground="#444")
-        stile.configure("Sezione.TLabelframe.Label", font=("Segoe UI", 10, "bold"))
-        stile.configure("Grande.TButton", font=("Segoe UI", 10), padding=(10, 6))
-        stile.configure("Principale.TButton", font=("Segoe UI", 11, "bold"), padding=(10, 10))
+        base = QWidget()
+        self.setCentralWidget(base)
+        riga = QHBoxLayout(base)
+        riga.setContentsMargins(0, 0, 0, 0)
+        riga.setSpacing(0)
 
-        try:                                    # riga in alto: "intestazione" di config.json
-            intestazione = str(carica_config(turni.CARTELLA).get("intestazione", "")).strip()
-        except ErroreUtente:
-            intestazione = ""
-        if intestazione:
-            ttk.Label(root, text=intestazione, style="Coordinatore.TLabel").pack(anchor="w", padx=18, pady=(12, 0))
-        testa = tk.Frame(root, bg=SFONDO)
-        testa.pack(fill="x", padx=16, pady=(0, 6))
-        ttk.Label(testa, text="Turni", style="Titolo.TLabel").pack(side="left")
-        self.info = ttk.Label(testa, text="", style="Info.TLabel")
-        self.info.pack(side="left", padx=16, pady=(6, 0))
+        # ---- barra laterale ----
+        lato = QFrame(objectName="lato")
+        lato.setFixedWidth(250)
+        lv = QVBoxLayout(lato)
+        lv.setContentsMargins(14, 20, 14, 14)
+        lv.setSpacing(2)
+        lv.addWidget(QLabel("Turni", objectName="logo"))
+        self.l_ruolo = QLabel("", objectName="ruolo", wordWrap=True)
+        lv.addWidget(self.l_ruolo)
+        self.l_periodo = QLabel("", objectName="periodo")
+        lv.addWidget(self.l_periodo)
 
-        fondo = tk.Frame(root, bg=SFONDO)
-        fondo.pack(side="bottom", fill="x", padx=16, pady=(4, 12))
-        self.stato = ttk.Label(fondo, text="Pronto.", style="Info.TLabel")
-        self.stato.pack(side="left")
-        self.barra = ttk.Progressbar(fondo, length=300, mode="determinate")
-        self.barra.pack(side="right")
+        def gruppo(nome):
+            lv.addWidget(QLabel(nome, objectName="gruppo"))
 
-        corpo = tk.Frame(root, bg=SFONDO)
-        corpo.pack(fill="both", expand=True, padx=16, pady=6)
-        sinistra = tk.Frame(corpo, bg=SFONDO)
-        sinistra.pack(side="left", fill="y")
-        self.pulsanti = []
-
-        def pulsante(padre, testo, comando, stile_p="Grande.TButton"):
-            b = ttk.Button(padre, text=testo, command=comando, style=stile_p)
-            b.pack(fill="x", padx=8, pady=3)
-            self.pulsanti.append(b)
+        def pulsante(testo, icona, azione, nome=None, ferma=True):
+            b = QPushButton(f"{icona}   {testo}", clicked=azione)
+            if nome:
+                b.setObjectName(nome)
+            b.setToolTip(GUIDA.get(testo, ""))
+            b.setCursor(Qt.PointingHandCursor)
+            lv.addWidget(b)
+            if ferma:
+                self.comandi.append(b)
             return b
 
-        r = ttk.LabelFrame(sinistra, text=" 1. Richieste ", style="Sezione.TLabelframe")
-        r.pack(fill="x", pady=(0, 8))
-        pulsante(r, "Prepara / aggiorna le richieste", lambda: self.esegui(turni.comando_richieste))
-        pulsante(r, "Apri le richieste (Excel)", lambda: self.apri("file_richieste"))
-        pulsante(r, "Importa assenze dal vecchio file...", self.importa)
+        gruppo("PAGINE")
+        self.p_turni = pulsante("Modifica i turni", "\U0001F5D3", lambda: self.pagina(0), ferma=False)
+        self.p_paz = pulsante("Gestione pazienti", "\U0001F465", lambda: self.pagina(1), ferma=False)
+        pagine = QButtonGroup(self)
+        for b in (self.p_turni, self.p_paz):
+            b.setCheckable(True)
+            pagine.addButton(b)
+        self.p_turni.setChecked(True)
+        gruppo("RICHIESTE")
+        pulsante("Prepara le richieste", "\U0001F4DD", lambda: self.esegui(turni.comando_richieste))
+        pulsante("Apri le richieste", "\U0001F4C2", lambda: self.apri("file_richieste"))
+        pulsante("Importa assenze", "\U0001F4E5", self.importa)
+        gruppo("CALCOLO")
+        pulsante("CALCOLA I TURNI", "⚡", self.calcola, "calcola")
+        pulsante("Calcola un solo mese", "\U0001F4C5", self.calcola_mese)
+        pulsante("Apri i turni (Excel)", "\U0001F4CA", lambda: self.apri("file_turni"))
+        gruppo("MESI A PARTE")
+        self.mese = QComboBox()
+        self.mese.setToolTip("Il mese da salvare a parte (ci sono solo i mesi gia calcolati)")
+        lv.addWidget(self.mese)
+        self.comandi.append(self.mese)
+        pulsante("Salva il mese", "\U0001F4BE", self.salva_mese)
+        pulsante("Cartella Mesi", "\U0001F5C2", self.apri_mesi, ferma=False)
+        gruppo("PROGRAMMA")
+        pulsante("Impostazioni", "⚙", self.impostazioni)
+        pulsante("Controlla aggiornamenti", "\U0001F504", lambda: self.controlla_aggiornamenti(), ferma=False)
+        pulsante("Istruzioni", "❓", self.leggimi, ferma=False)
+        lv.addStretch()
+        versione = QLabel(f"Turni · versione {aggiornamento.VERSIONE}", objectName="periodo")
+        lv.addWidget(versione)
+        riga.addWidget(lato)
 
-        c = ttk.LabelFrame(sinistra, text=" 2. Calcolo ", style="Sezione.TLabelframe")
-        c.pack(fill="x", pady=(0, 8))
-        pulsante(c, "CALCOLA I TURNI", self.calcola, "Principale.TButton")
-        pulsante(c, "Apri i turni calcolati (Excel)", lambda: self.apri("file_turni"))
+        # ---- destra ----
+        destra = QWidget(objectName="destra")
+        dv = QVBoxLayout(destra)
+        dv.setContentsMargins(24, 18, 24, 12)
+        dv.setSpacing(10)
+        div = QSplitter(Qt.Vertical)
+        self.pile = QStackedWidget()
+        import editor
+        import pagina_pazienti
+        self.editor = editor.Modifica(self)
+        self.pag_pazienti = pagina_pazienti.GestionePazienti(self, self.editor)
+        self.pile.addWidget(self.editor)
+        self.pile.addWidget(self.pag_pazienti)
+        div.addWidget(self.pile)
+        messaggi = QFrame(objectName="carta")
+        mv = QVBoxLayout(messaggi)
+        mv.setContentsMargins(14, 8, 10, 8)
+        mv.addWidget(QLabel("Messaggi", objectName="sezione"))
+        self.log = QPlainTextEdit(readOnly=True)
+        self.log.setFont(QFont("Consolas", 10))
+        mv.addWidget(self.log)
+        div.addWidget(messaggi)
+        div.setStretchFactor(0, 1)
+        div.setSizes([780, 90])
+        messaggi.setMinimumHeight(70)
+        dv.addWidget(div, 1)
 
-        m = ttk.LabelFrame(sinistra, text=" 3. Salva un mese a parte ", style="Sezione.TLabelframe")
-        m.pack(fill="x", pady=(0, 8))
-        self.mese = ttk.Combobox(m, state="readonly", font=("Segoe UI", 10))
-        self.mese.pack(fill="x", padx=8, pady=(6, 3))
-        self.pulsanti.append(self.mese)
-        pulsante(m, "Salva il mese e aprilo", self.salva_mese)
-        pulsante(m, "Apri la cartella Mesi", self.apri_mesi)
-
-        a = ttk.LabelFrame(sinistra, text=" Impostazioni ", style="Sezione.TLabelframe")
-        a.pack(fill="x")
-        pulsante(a, "Periodo, persone, regole...", self.impostazioni)
-        pulsante(a, "Leggimi (istruzioni)", self.leggimi)
-
-        destra = ttk.LabelFrame(corpo, text=" Messaggi ", style="Sezione.TLabelframe")
-        destra.pack(side="left", fill="both", expand=True, padx=(12, 0))
-        self.log = tk.Text(destra, wrap="word", font=("Consolas", 10), relief="flat",
-                           bg="white", padx=8, pady=6, state="disabled")
-        barra = ttk.Scrollbar(destra, command=self.log.yview)
-        self.log.configure(yscrollcommand=barra.set)
-        barra.pack(side="right", fill="y")
-        self.log.pack(fill="both", expand=True)
-        self.log.tag_configure("errore", foreground="#c00000", font=("Consolas", 10, "bold"))
-        self.log.tag_configure("ok", foreground="#1a7f37", font=("Consolas", 10, "bold"))
+        fondo = QHBoxLayout()
+        self.l_stato = QLabel("Pronto.", objectName="nota")
+        fondo.addWidget(self.l_stato, 1)
+        self.barra = QProgressBar()
+        self.barra.setFixedWidth(280)
+        self.barra.setRange(0, 100)
+        self.barra.setValue(0)
+        fondo.addWidget(self.barra)
+        fondo.addSpacing(12)
+        self.b_pagina = QPushButton("Gestione pazienti  ▶", objectName="primario", clicked=self.cambia_pagina,
+                                    toolTip=GUIDA["Gestione pazienti"])
+        fondo.addWidget(self.b_pagina)
+        dv.addLayout(fondo)
+        riga.addWidget(destra, 1)
 
         self.aggiorna_info()
-        self.scrivi("Benvenuto. Passi: 1) prepara e compila le richieste, 2) calcola i turni, "
-                    "3) se ti serve salva un mese a parte.\n\n")
-        self.root.after(100, self.leggi_coda)
+        self.scrivi("Benvenuto in Turni: tieni il mouse fermo su un comando a sinistra per sapere a cosa serve.\n")
+        QApplication.instance().applicationStateChanged.connect(
+            lambda s: s == Qt.ApplicationActive and self.editor.controlla_file())
+        QTimer.singleShot(2000, lambda: self.controlla_aggiornamenti(silenzioso=True))
 
-    def errore_finestra(self, *info):
-        """Errore imprevisto in un pulsante: va in errori.log, la finestra resta aperta."""
-        import traceback
-        from datetime import datetime
-        with open(turni.percorso("errori.log"), "a", encoding="utf-8") as f:
-            f.write(f"\n===== {datetime.now():%d/%m/%Y %H:%M:%S} =====\n{''.join(traceback.format_exception(*info))}")
-        self.scrivi("ERRORE IMPREVISTO: i dettagli sono in errori.log\n", "errore")
-
-    def chiudi(self):
-        """Chiusura della finestra: se c'e un lavoro in corso chiede conferma."""
-        if self.occupato and not messagebox.askyesno(
-                TITOLO, "Il programma sta ancora lavorando (calcolo o salvataggio).\n"
-                        "Se chiudi adesso il lavoro va perso (i file salvati prima restano intatti).\n\n"
-                        "Vuoi chiudere lo stesso?", icon="warning", default="no"):
+    # ---------- pagine ----------
+    def pagina(self, n):
+        if n == self.pile.currentIndex():
             return
-        self.root.destroy()
+        if n == 1:
+            self.pile.setCurrentIndex(1)
+            self.pag_pazienti.ricarica()
+            self.b_pagina.setText("◀  Modifica i turni")
+            self.p_paz.setChecked(True)
+        else:
+            e = self.editor
+            if e.dati is not None:
+                if self.pag_pazienti.cal is not None and self.pag_pazienti.scelta.currentText() in e.nomi_mesi:
+                    e.scelta.setCurrentText(self.pag_pazienti.scelta.currentText())
+                e.mostra_mese()
+            self.pile.setCurrentIndex(0)
+            self.b_pagina.setText("Gestione pazienti  ▶")
+            self.p_turni.setChecked(True)
+
+    def cambia_pagina(self):
+        self.pagina(1 - self.pile.currentIndex())
 
     # ---------- messaggi ----------
-    def scrivi(self, testo, tag=None):
-        self.log.configure(state="normal")
-        self.log.insert("end", testo, tag)
-        self.log.see("end")
-        self.log.configure(state="disabled")
+    def scrivi(self, testo, tipo=None):
+        c = self.log.textCursor()
+        c.movePosition(QTextCursor.End)
+        f = QTextCharFormat()
+        if tipo == "errore":
+            f.setForeground(QColor(stile.ROSSO_T))
+            f.setFontWeight(QFont.Bold)
+        elif tipo == "ok":
+            f.setForeground(QColor(stile.VERDE))
+            f.setFontWeight(QFont.Bold)
+        c.insertText(testo, f)
+        self.log.setTextCursor(c)
+        self.log.ensureCursorVisible()
 
-    def leggi_coda(self):
+    def stato(self, testo):
+        self.l_stato.setText(testo)
+
+    def ricevi(self, tipo, dato):
+        if tipo == "testo":
+            t = "errore" if "ERRORE" in dato else ("ok" if dato.startswith(("Fatto", "Salvato")) else None)
+            self.scrivi(dato, t)
+            if self.mesi_totali and re.search(r"\d\d/\d{4}(?: calcolato in|: uguale al calcolo precedente)", dato):
+                self.mesi_fatti += 1
+                self.barra.setRange(0, 100)
+                self.barra.setValue(int(100 * self.mesi_fatti / self.mesi_totali))
+                self.stato(f"Calcolo: {self.mesi_fatti} mesi su {self.mesi_totali}...")
+        elif tipo == "fine":
+            self.fine_lavoro(*dato)
+        elif tipo == "aggiornamento":
+            self.esito_aggiornamento(*dato)
+
+    def errore_finestra(self, *info):
+        """Errore imprevisto in un comando: va in errori.log, la finestra resta aperta."""
+        if getattr(self, "_in_errore", False):
+            return
+        self._in_errore = True
         try:
-            while True:
-                tipo, dato = self.coda.get_nowait()
-                if tipo == "testo":
-                    tag = "errore" if "ERRORE" in dato else ("ok" if dato.startswith(("Fatto", "Salvato")) else None)
-                    self.scrivi(dato, tag)
-                    if self.mesi_totali and re.search(r"\d\d/\d{4} calcolato in", dato):
-                        self.mesi_fatti += 1
-                        self.barra["value"] = 100 * self.mesi_fatti / self.mesi_totali
-                        self.stato.configure(text=f"Calcolo: {self.mesi_fatti} mesi su {self.mesi_totali}...")
-                elif tipo == "fine":
-                    self.fine_lavoro(*dato)
-        except queue.Empty:
+            with open(turni.percorso("errori.log"), "a", encoding="utf-8") as f:
+                f.write(f"\n===== {datetime.now():%d/%m/%Y %H:%M:%S} =====\n"
+                        f"{''.join(traceback.format_exception(*info))}")
+            self.scrivi("ERRORE IMPREVISTO: i dettagli sono in errori.log\n", "errore")
+        except Exception:
             pass
-        self.root.after(100, self.leggi_coda)
+        finally:
+            self._in_errore = False
+
+    def closeEvent(self, e):
+        if self._esco:
+            e.accept()
+            return
+        if not self.occupato and not self.editor.lascia():
+            e.ignore()
+            return
+        if self.occupato and not stile.domanda(
+                self, "Il programma sta ancora lavorando (calcolo o salvataggio).\nSe chiudi adesso il lavoro va "
+                      "perso (i file salvati prima restano intatti).\n\nVuoi chiudere lo stesso?",
+                si="Chiudi", no="Aspetta", predefinito=False):
+            e.ignore()
+            return
+        e.accept()
 
     # ---------- lavori in sottofondo ----------
     def esegui(self, funzione, *argomenti, descrizione="Lavoro in corso...", dopo=None):
-        if self.occupato:
+        if self.occupato or not self.editor.lascia():
             return
         self.occupato = True
-        for b in self.pulsanti:
-            b.state(["disabled"])
-        self.stato.configure(text=descrizione)
+        self.editor.blocca(True)
+        for b in self.comandi:
+            b.setEnabled(False)
+        self.stato(descrizione)
         if not self.mesi_totali:
-            self.barra.configure(mode="indeterminate")
-            self.barra.start(12)
+            self.barra.setRange(0, 0)              # barra che scorre
 
         def lavoro():
             errore = None
@@ -191,37 +322,104 @@ class Finestra:
             except Exception:
                 turni._errore_imprevisto()
                 errore = "errore imprevisto: i dettagli sono in errori.log"
-            self.coda.put(("fine", (errore, dopo)))
+            self.ponte.messaggio.emit("fine", (errore, dopo))
 
         threading.Thread(target=lavoro, daemon=True).start()
 
     def fine_lavoro(self, errore, dopo):
         self.occupato = False
-        self.barra.stop()
-        self.barra.configure(mode="determinate", value=0)
+        self.barra.setRange(0, 100)
+        self.barra.setValue(0)
         self.mesi_totali = self.mesi_fatti = 0
-        for b in self.pulsanti:
-            b.state(["!disabled"])
-        self.mese.state(["readonly"])
+        for b in self.comandi:
+            b.setEnabled(True)
+        self.editor.blocca(False)
+        self.editor.ricarica()
+        if self.pile.currentIndex() == 1:
+            self.pag_pazienti.ricarica()
         if errore:
             self.scrivi(f"ERRORE: {errore}\n", "errore")
-            self.stato.configure(text="Errore.")
-            messagebox.showerror(TITOLO, errore[0].upper() + errore[1:])
+            self.stato("Errore.")
+            stile.errore(self, errore)
         else:
-            self.stato.configure(text="Fatto.")
+            self.stato("Fatto.")
         self.aggiorna_info()
         if dopo and not errore:
             dopo()
+
+    # ---------- aggiornamento online ----------
+    def controlla_aggiornamenti(self, silenzioso=False):
+        """silenzioso (all'avvio): dice qualcosa solo se c'e una versione nuova."""
+        if self.cerco_aggiornamenti:
+            return
+        self.cerco_aggiornamenti = True
+        if not silenzioso:
+            self.stato("Controllo gli aggiornamenti...")
+
+        def lavoro():
+            try:
+                esito = ("ok", aggiornamento.cerca())
+            except aggiornamento.ErroreAggiornamento as e:
+                esito = ("errore", str(e))
+            except Exception as e:
+                esito = ("errore", f"errore imprevisto ({e})")
+            self.ponte.messaggio.emit("aggiornamento", (esito, silenzioso))
+
+        threading.Thread(target=lavoro, daemon=True).start()
+
+    def esito_aggiornamento(self, esito, silenzioso):
+        self.cerco_aggiornamenti = False
+        if not silenzioso and not self.occupato:
+            self.stato("Pronto.")
+        tipo, dato = esito
+        if tipo == "errore":
+            if not silenzioso:
+                stile.avviso(self, f"Non riesco a controllare gli aggiornamenti: {dato}.")
+            return
+        if dato is None:
+            if not silenzioso:
+                stile.info(self, f"Hai gia l'ultima versione ({aggiornamento.VERSIONE}).")
+            return
+        versione, zip_, note = dato
+        if len(note) > 800:
+            note = note[:800] + "..."
+        testo = (f"E disponibile la versione {versione} del programma (adesso hai la {aggiornamento.VERSIONE}).\n\n"
+                 + (f"Novita:\n{note}\n\n" if note else "")
+                 + "Aggiorno adesso? Il programma si chiude e si riapre da solo dopo qualche secondo.\n"
+                   "Le tue impostazioni, le richieste e i turni non vengono toccati.")
+        if not stile.domanda(self, testo, si="Aggiorna", no="Non ora"):
+            self.scrivi(f"C'e la versione {versione} del programma: per installarla usa \"Controlla "
+                        "aggiornamenti\" nella barra a sinistra.\n")
+            return
+        if self.occupato:
+            stile.info(self, "Il programma sta lavorando: aspetta che finisca, poi usa \"Controlla aggiornamenti\".")
+            return
+        pronto = {}
+
+        def scarica():
+            try:
+                pronto["script"] = aggiornamento.prepara(zip_)
+            except aggiornamento.ErroreAggiornamento as e:
+                raise ErroreUtente(f"aggiornamento non riuscito: {e}")
+            print(f"Versione {versione} scaricata: il programma si chiude e si riapre aggiornato.")
+
+        def installa():
+            aggiornamento.avvia_installazione(pronto["script"])
+            self._esco = True
+            self.close()
+
+        self.esegui(scarica, descrizione=f"Scarico la versione {versione}...", dopo=installa)
 
     # ---------- azioni ----------
     def aggiorna_info(self):
         try:
             cfg = carica_config(turni.CARTELLA)
         except ErroreUtente as e:
-            self.info.configure(text="Impostazioni da correggere")
+            self.l_periodo.setText("Impostazioni da correggere")
             self.scrivi(f"ERRORE nelle impostazioni: {e}\n", "errore")
             return None
-        self.info.configure(text=f"Periodo {cfg['inizio']} - {cfg['fine']}")
+        self.l_ruolo.setText(str(cfg.get("intestazione", "")).strip())
+        self.l_periodo.setText(f"Periodo {cfg['inizio']} → {cfg['fine']}")
         mesi = []
         file_t = turni.percorso(cfg["file_turni"])
         if os.path.exists(file_t):
@@ -229,12 +427,13 @@ class Finestra:
                 mesi = mesi_calcolati(file_t)
             except Exception:
                 mesi = []
-        vecchio = self.mese.get()
-        self.mese["values"] = mesi
+        vecchio = self.mese.currentText()
+        self.mese.clear()
         if mesi:
-            self.mese.set(vecchio if vecchio in mesi else mesi[0])
+            self.mese.addItems(mesi)
+            self.mese.setCurrentText(vecchio if vecchio in mesi else mesi[0])
         else:
-            self.mese.set("(prima calcola i turni)")
+            self.mese.addItem("(prima calcola i turni)")
         return cfg
 
     def calcola(self):
@@ -242,13 +441,52 @@ class Finestra:
         if cfg is None:
             return
         n = (cfg["_fine"][0] - cfg["_inizio"][0]) * 12 + cfg["_fine"][1] - cfg["_inizio"][1] + 1
-        minuti = n * cfg["secondi_per_mese"] * 3 // 120 + 1      # due fasi: circa 1,5 volte i secondi
-        if not messagebox.askokcancel(TITOLO, f"Calcolo di {n} mesi: ci vogliono circa {minuti} minuti.\n"
-                                              "Prima salva e chiudi Richieste.xlsx. Continuo?"):
+        minuti = n * cfg["secondi_per_mese"] * 3 // 120 + 1
+        if not stile.domanda(self, f"Calcolo di {n} mesi: al massimo circa {minuti} minuti (i mesi che non cambiano "
+                                   "si riprendono dal calcolo precedente).\nPrima salva e chiudi Richieste.xlsx. Continuo?",
+                             si="Calcola", no="Annulla"):
             return
         self.mesi_totali, self.mesi_fatti = n, 0
-        self.barra.configure(mode="determinate", value=0)
+        self.barra.setRange(0, 100)
         self.esegui(turni.comando_calcola, True, descrizione=f"Calcolo: 0 mesi su {n}...")
+
+    def calcola_mese(self):
+        cfg = self.aggiorna_info()
+        if cfg is None:
+            return
+        if not os.path.exists(turni.percorso(cfg["file_turni"])):
+            stile.info(self, f"{cfg['file_turni']} non esiste ancora: la prima volta calcola tutto il periodo con "
+                             "\"CALCOLA I TURNI\".")
+            return
+        from calendario import MESI
+        (a, m), fine = cfg["_inizio"], tuple(cfg["_fine"])
+        mesi = []
+        while (a, m) <= fine:
+            mesi.append((f"{MESI[m - 1]} {a}", f"{a}-{m:02d}"))
+            a, m = (a + 1, 1) if m == 12 else (a, m + 1)
+        d = QDialog(self)
+        d.setWindowTitle("Calcola un solo mese")
+        v = QVBoxLayout(d)
+        v.setContentsMargins(22, 18, 22, 16)
+        v.addWidget(QLabel("Mese da ricalcolare", objectName="sezione"))
+        scelta = QComboBox()
+        scelta.addItems([n for n, _ in mesi])
+        attuale = self.editor.scelta.currentText()
+        scelta.setCurrentText(attuale if attuale in dict(mesi) else mesi[0][0])
+        v.addWidget(scelta)
+        v.addWidget(QLabel("Gli altri mesi restano come sono. Prima salva e chiudi Richieste.xlsx.", objectName="nota"))
+        bt = QHBoxLayout()
+        bt.addStretch()
+        bt.addWidget(QPushButton("Annulla", clicked=d.reject))
+        bt.addWidget(QPushButton("Calcola", objectName="primario", clicked=d.accept, default=True))
+        v.addLayout(bt)
+        if d.exec() != QDialog.Accepted:
+            return
+        nome = scelta.currentText()
+        self.mesi_totali, self.mesi_fatti = 1, 0
+        self.esegui(turni.comando_calcola, True, False, dict(mesi)[nome], descrizione=f"Calcolo di {nome}...")
+        if not self.occupato:
+            self.mesi_totali = 0
 
     def apri(self, chiave):
         cfg = self.aggiorna_info()
@@ -257,21 +495,24 @@ class Finestra:
         f = turni.percorso(cfg[chiave])
         if not os.path.exists(f):
             consiglio = "prepara le richieste" if chiave == "file_richieste" else "calcola i turni"
-            messagebox.showinfo(TITOLO, f"{cfg[chiave]} non esiste ancora: prima {consiglio}.")
+            stile.info(self, f"{cfg[chiave]} non esiste ancora: prima {consiglio}.")
+            return
+        if chiave == "file_richieste":
+            self.esegui(turni.aggiorna_promemoria, descrizione="Preparo le richieste...", dopo=lambda: os.startfile(f))
             return
         os.startfile(f)
 
     def importa(self):
-        f = filedialog.askopenfilename(title="Scegli il vecchio file Excel con le macro",
-                                       filetypes=[("File Excel", "*.xlsm *.xlsx"), ("Tutti i file", "*.*")])
+        f, _ = QFileDialog.getOpenFileName(self, "Scegli il vecchio file Excel con le macro", turni.CARTELLA,
+                                           "File Excel (*.xlsm *.xlsx);;Tutti i file (*.*)")
         if f:
             self.esegui(turni.comando_importa, f, descrizione="Importazione...")
 
     def salva_mese(self):
-        mesi = list(self.mese["values"])
-        scelta = self.mese.get()
-        if scelta not in mesi:
-            messagebox.showinfo(TITOLO, "Non ci sono mesi calcolati: prima calcola i turni.")
+        mesi = [self.mese.itemText(k) for k in range(self.mese.count())]
+        scelta = self.mese.currentText()
+        if scelta not in mesi or scelta.startswith("("):
+            stile.info(self, "Non ci sono mesi calcolati: prima calcola i turni.")
             return
         self.esegui(turni.comando_salva_mese, str(mesi.index(scelta) + 1), True, descrizione="Salvataggio del mese...")
 
@@ -285,141 +526,142 @@ class Finestra:
         if os.path.exists(f):
             os.startfile(f)
         else:
-            messagebox.showinfo(TITOLO, "LEGGIMI.txt non trovato.")
+            stile.info(self, "LEGGIMI.txt non trovato.")
 
     def impostazioni(self):
-        if self.occupato:
+        if self.occupato or not self.editor.lascia():
             return
         try:
-            carica_config(turni.CARTELLA)            # crea config.json se manca
+            carica_config(turni.CARTELLA)
             with open(turni.percorso("config.json"), encoding="utf-8-sig") as f:
                 cfg = json.load(f)
         except (ErroreUtente, json.JSONDecodeError) as e:
-            if messagebox.askyesno(TITOLO, f"config.json ha un errore ({e}).\nVuoi aprirlo con il Blocco note?"):
+            if stile.domanda(self, f"config.json ha un errore ({e}).\nVuoi aprirlo con il Blocco note?"):
                 os.startfile(turni.percorso("config.json"))
             return
-        Impostazioni(self, cfg)
+        Impostazioni(self, cfg).exec()
 
 
-class Impostazioni:
+class Impostazioni(QDialog):
     """Finestra per cambiare config.json senza aprirlo a mano."""
 
     def __init__(self, padre, cfg):
-        self.padre = padre
-        self.cfg = cfg
-        w = self.w = tk.Toplevel(padre.root)
-        w.title("Impostazioni")
-        w.transient(padre.root)
-        w.grab_set()
-        w.resizable(False, False)
-        f = ttk.Frame(w, padding=14)
-        f.pack(fill="both", expand=True)
-
+        super().__init__(padre)
+        self.padre, self.cfg = padre, cfg
+        self.setWindowTitle("Impostazioni")
+        self.setMinimumWidth(640)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 20, 24, 16)
+        v.addWidget(QLabel("Impostazioni", objectName="titolo"))
+        modulo = QFormLayout()
+        modulo.setHorizontalSpacing(16)
+        modulo.setVerticalSpacing(8)
+        v.addLayout(modulo)
         self.campi = {}
-        riga = 0
 
-        def campo(etichetta, chiave, valore, larghezza=12, aiuto=""):
-            nonlocal riga
-            ttk.Label(f, text=etichetta).grid(row=riga, column=0, sticky="w", pady=3)
-            e = ttk.Entry(f, width=larghezza)
-            e.insert(0, str(valore))
-            e.grid(row=riga, column=1, sticky="w", pady=3)
-            if aiuto:
-                ttk.Label(f, text=aiuto, foreground="#666").grid(row=riga, column=2, sticky="w", padx=8)
+        def campo(etichetta, chiave, valore, aiuto=""):
+            e = QLineEdit(str(valore))
+            e.setPlaceholderText(aiuto)
+            e.setToolTip(aiuto)
             self.campi[chiave] = e
-            riga += 1
+            modulo.addRow(etichetta, e)
 
-        campo("Primo mese", "inizio", cfg["inizio"], aiuto="es. 2026-12")
-        campo("Ultimo mese", "fine", cfg["fine"], aiuto="es. 2027-12")
-        campo("Persone del gruppo A", "gruppo_A", cfg["gruppo_A"], 5, "le prime dell'elenco; le altre sono il gruppo B")
+        campo("Primo mese", "inizio", cfg["inizio"], "es. 2026-12")
+        campo("Ultimo mese", "fine", cfg["fine"], "es. 2027-12")
+        campo("Persone del gruppo A", "gruppo_A", cfg["gruppo_A"], "le prime dell'elenco; le altre sono il gruppo B")
         campo("Mattine / Pomeriggi / Notti al giorno", "al_giorno",
               f"{cfg.get('mattine_al_giorno', 5)} / {cfg.get('pomeriggi_al_giorno', 5)} / {cfg.get('notti_al_giorno', 2)}",
-              12, "es. 5 / 5 / 2 (la lunga conta come mattina e pomeriggio)")
+              "es. 5 / 5 / 2 (dove non sono scritti i pazienti)")
         giorni_n = cfg.get("giorni_notte", ["lun", "mer", "ven"])
         campo("Giorni delle notti", "giorni_notte", ", ".join(giorni_n) if isinstance(giorni_n, list) else giorni_n,
-              20, "es. lun, mer, ven")
-        campo("Lunghe al mese (gruppo A)", "lunghe_al_mese_gruppo_A", cfg["lunghe_al_mese_gruppo_A"], 5)
-        campo("Notti massime al mese", "max_notti_al_mese", cfg["max_notti_al_mese"], 5, "per persona")
+              "es. lun, mer, ven")
+        campo("Lunghe al mese (gruppo A)", "lunghe_al_mese_gruppo_A", cfg["lunghe_al_mese_gruppo_A"])
+        campo("Notti massime al mese", "max_notti_al_mese", cfg["max_notti_al_mese"], "per persona")
         ore = cfg.get("ore", {})
-        vecchi = {"S": "N", "MP": "L"}                 # config.json delle versioni precedenti
-        campo("Ore M / P / S / MP", "ore", " / ".join(str(ore.get(s, ore.get(vecchi.get(s), ""))) for s in TURNI), 20)
-        campo("Giorni chiusi", "giorni_chiusi", ", ".join(cfg["giorni_chiusi"]), 30, "giorno-mese, separati da virgola")
+        vecchi = {"S": "N", "MP": "L"}
+        campo("Ore M / P / S / MP", "ore", " / ".join(str(ore.get(s, ore.get(vecchi.get(s), ""))) for s in TURNI))
+        campo("Pazienti per infermiere", "pazienti_per_infermiere", cfg.get("pazienti_per_infermiere", 4),
+              "infermieri = pazienti / questo numero, per eccesso")
+        campo("Pazienti massimi M-P / notte", "max_paz",
+              f"{cfg.get('max_pazienti_turno', 22)} / {cfg.get('max_pazienti_notte', 8)}", "es. 22 / 8")
+        campo("Giorni chiusi", "giorni_chiusi", ", ".join(cfg["giorni_chiusi"]), "giorno-mese, separati da virgola")
         feste = "; ".join(f"{f.get('data', '')} {f.get('nome', '')}".strip()
                           for f in cfg.get("feste_extra", []) if isinstance(f, dict))
-        campo("Feste in piu", "feste_extra", feste, 30, "es. 29-06 Patrono; separate da punto e virgola")
-        campo("Secondi di calcolo per mese", "secondi_per_mese", cfg["secondi_per_mese"], 5, "di piu = un po' meglio, ma piu lento")
-
-        ttk.Label(f, text="File dell'anno prima").grid(row=riga, column=0, sticky="w", pady=3)
-        rp = ttk.Frame(f)
-        rp.grid(row=riga, column=1, columnspan=2, sticky="w")
-        self.prec = ttk.Entry(rp, width=40)
-        self.prec.insert(0, cfg.get("file_mesi_precedenti", ""))
-        self.prec.pack(side="left")
-        ttk.Button(rp, text="Scegli...", command=self.scegli_prec).pack(side="left", padx=4)
-        ttk.Button(rp, text="Nessuno", command=lambda: self.prec.delete(0, "end")).pack(side="left")
-        riga += 1
-
-        ttk.Label(f, text="Persone (una per riga)").grid(row=riga, column=0, sticky="nw", pady=(8, 3))
-        self.persone = tk.Text(f, width=30, height=12, font=("Segoe UI", 10))
-        self.persone.insert("1.0", "\n".join(cfg["persone"]))
-        self.persone.grid(row=riga, column=1, columnspan=2, sticky="w", pady=(8, 3))
-        riga += 1
-        ttk.Label(f, text="Se cambi i nomi, poi rifai \"Prepara / aggiorna le richieste\".",
-                  foreground="#666").grid(row=riga, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        riga += 1
-
-        bt = ttk.Frame(f)
-        bt.grid(row=riga, column=0, columnspan=3, sticky="e", pady=(12, 0))
-        ttk.Button(bt, text="Annulla", command=w.destroy).pack(side="right")
-        ttk.Button(bt, text="Salva", command=self.salva).pack(side="right", padx=6)
-        w.bind("<Escape>", lambda e: w.destroy())
+        campo("Feste in piu", "feste_extra", feste, "es. 29-06 Patrono; separate da punto e virgola")
+        campo("Secondi di calcolo per mese", "secondi_per_mese", cfg["secondi_per_mese"], "di piu = meglio ma piu lento")
+        rp = QHBoxLayout()
+        self.prec = QLineEdit(cfg.get("file_mesi_precedenti", ""))
+        rp.addWidget(self.prec, 1)
+        rp.addWidget(QPushButton("Scegli...", clicked=self.scegli_prec))
+        rp.addWidget(QPushButton("Nessuno", clicked=self.prec.clear))
+        modulo.addRow("File dell'anno prima", rp)
+        self.persone = None
+        if os.path.exists(turni.percorso(cfg["file_turni"])):
+            v.addWidget(QLabel(f"Persone: {len(cfg['persone'])}. Per aggiungerle, toglierle o cambiare i nomi usa la "
+                               "pagina \"Modifica i turni\".", objectName="nota"))
+        else:
+            self.persone = QTextEdit()
+            self.persone.setPlainText("\n".join(cfg["persone"]))
+            self.persone.setFixedHeight(180)
+            modulo.addRow("Persone (una per riga)", self.persone)
+        bt = QHBoxLayout()
+        bt.addStretch()
+        bt.addWidget(QPushButton("Annulla", clicked=self.reject))
+        bt.addWidget(QPushButton("Salva", objectName="primario", clicked=self.salva, default=True))
+        v.addLayout(bt)
 
     def scegli_prec(self):
-        f = filedialog.askopenfilename(parent=self.w, title="Turni dell'anno prima",
-                                       initialdir=turni.CARTELLA, filetypes=[("File Excel", "*.xlsx")])
+        f, _ = QFileDialog.getOpenFileName(self, "Turni dell'anno prima", turni.CARTELLA, "File Excel (*.xlsx)")
         if f:
             if os.path.dirname(os.path.abspath(f)).lower() == turni.CARTELLA.lower():
                 f = os.path.basename(f)
-            self.prec.delete(0, "end")
-            self.prec.insert(0, f)
+            self.prec.setText(f)
 
     def salva(self):
         nuovo = dict(self.cfg)
         try:
             for k in ("inizio", "fine"):
-                nuovo[k] = self.campi[k].get().strip()
-            for k in ("gruppo_A", "lunghe_al_mese_gruppo_A", "max_notti_al_mese", "secondi_per_mese"):
-                testo = self.campi[k].get().strip()
+                nuovo[k] = self.campi[k].text().strip()
+            for k in ("gruppo_A", "lunghe_al_mese_gruppo_A", "max_notti_al_mese", "secondi_per_mese",
+                      "pazienti_per_infermiere"):
+                testo = self.campi[k].text().strip()
                 if not testo.isdigit():
                     raise ErroreUtente(f"\"{testo}\" non e un numero intero")
                 nuovo[k] = int(testo)
-            valori = [v.strip().replace(",", ".") for v in self.campi["ore"].get().split("/")]
-            if len(valori) != 4:
-                raise ErroreUtente("scrivi le ore come 5.5 / 5.5 / 5.5 / 11")
+            if nuovo["secondi_per_mese"] < 1:
+                raise ErroreUtente("i secondi di calcolo per mese devono essere almeno 1")
+            valori = [x.strip().replace(",", ".") for x in self.campi["ore"].text().split("/")]
             try:
-                numeri = [float(v) for v in valori]
+                numeri = [float(x) for x in valori]
             except ValueError:
+                numeri = []
+            if len(numeri) != 4:
                 raise ErroreUtente("scrivi le ore come 5.5 / 5.5 / 5.5 / 11")
             nuovo["ore"] = {s: (int(n) if n == int(n) else n) for s, n in zip(TURNI, numeri)}
-            al_giorno = [v.strip() for v in self.campi["al_giorno"].get().split("/")]
-            if len(al_giorno) != 3 or not all(v.isdigit() for v in al_giorno):
+            al_giorno = [x.strip() for x in self.campi["al_giorno"].text().split("/")]
+            if len(al_giorno) != 3 or not all(x.isdigit() for x in al_giorno):
                 raise ErroreUtente("scrivi mattine, pomeriggi e notti al giorno come 5 / 5 / 2")
             nuovo["mattine_al_giorno"], nuovo["pomeriggi_al_giorno"], nuovo["notti_al_giorno"] = map(int, al_giorno)
-            giorni_n = [NOMI_GIORNI_BREVI[d] for d in leggi_giorni_notte(self.campi["giorni_notte"].get())]
+            mp = [x.strip() for x in self.campi["max_paz"].text().split("/")]
+            if len(mp) != 2 or not all(x.isdigit() for x in mp):
+                raise ErroreUtente("scrivi i pazienti massimi come 22 / 8")
+            nuovo["max_pazienti_turno"], nuovo["max_pazienti_notte"] = map(int, mp)
+            giorni_n = [NOMI_GIORNI_BREVI[d] for d in leggi_giorni_notte(self.campi["giorni_notte"].text())]
             if not giorni_n and nuovo["notti_al_giorno"]:
                 raise ErroreUtente("scrivi in quali giorni ci sono le notti (es. lun, mer, ven)")
             nuovo["giorni_notte"] = giorni_n
-            nuovo["giorni_chiusi"] = [t.strip() for t in self.campi["giorni_chiusi"].get().split(",") if t.strip()]
+            nuovo["giorni_chiusi"] = [x.strip() for x in self.campi["giorni_chiusi"].text().split(",") if x.strip()]
             feste = []
-            for t in self.campi["feste_extra"].get().split(";"):
-                parti = t.strip().split(maxsplit=1)
+            for x in self.campi["feste_extra"].text().split(";"):
+                parti = x.strip().split(maxsplit=1)
                 if parti:
                     feste.append({"data": parti[0], "nome": parti[1].strip() if len(parti) > 1 else "Festa"})
             nuovo["feste_extra"] = feste
-            nuovo["file_mesi_precedenti"] = self.prec.get().strip()
-            nuovo["persone"] = [p.strip() for p in self.persone.get("1.0", "end").splitlines() if p.strip()]
+            nuovo["file_mesi_precedenti"] = self.prec.text().strip()
+            if self.persone is not None:
+                nuovo["persone"] = [p.strip() for p in self.persone.toPlainText().splitlines() if p.strip()]
         except ErroreUtente as e:
-            messagebox.showerror("Impostazioni", str(e), parent=self.w)
+            stile.errore(self, str(e))
             return
         file_c = turni.percorso("config.json")
         with open(file_c, encoding="utf-8-sig") as f:
@@ -431,17 +673,23 @@ class Impostazioni:
         except ErroreUtente as e:
             with open(file_c, "w", encoding="utf-8") as f:
                 f.write(vecchio)
-            messagebox.showerror("Impostazioni", f"Non salvato: {str(e).replace('in config.json ', '')}", parent=self.w)
+            stile.errore(self, f"Non salvato: {str(e).replace('in config.json ', '')}")
             return
-        self.w.destroy()
+        self.accept()
         self.padre.scrivi("Impostazioni salvate.\n", "ok")
         self.padre.aggiorna_info()
+        self.padre.editor.ricarica()
+        if self.padre.pile.currentIndex() == 1:          # pazienti massimi e per infermiere nuovi
+            self.padre.pag_pazienti.ricarica()
 
 
 def avvia():
-    root = tk.Tk()
-    Finestra(root)
-    root.mainloop()
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setStyle("Fusion")
+    app.setStyleSheet(stile.QSS)
+    w = Finestra()
+    w.showMaximized()
+    app.exec()
 
 
 if __name__ == "__main__":

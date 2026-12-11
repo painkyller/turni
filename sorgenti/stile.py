@@ -38,6 +38,9 @@ QMainWindow, #destra, QDialog {{ background: {SFONDO}; }}
 #lato QPushButton:hover {{ background: rgba(255,255,255,0.11); }}
 #lato QPushButton:checked {{ background: rgba(255,255,255,0.18); font-weight: 700; }}
 #lato QPushButton:disabled {{ color: #7fa391; }}
+#lato QPushButton#aiuto {{ background: rgba(255,255,255,0.16); color: white; font-weight: 700; font-size: 12pt;
+                           padding: 0; text-align: center; border-radius: 17px; }}
+#lato QPushButton#aiuto:hover {{ background: {ARANCIO}; }}
 #lato QPushButton#calcola {{ background: {ARANCIO}; color: white; font-weight: 700; padding: 9px 12px; }}
 #lato QPushButton#calcola:hover {{ background: {ARANCIO_SC}; }}
 #lato QPushButton#calcola:disabled {{ background: #b86a45; color: #f3d6c8; }}

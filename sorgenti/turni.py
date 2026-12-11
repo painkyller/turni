@@ -2,7 +2,7 @@
 
 Doppio clic su Turni.exe: si apre la finestra del programma (gui.py).
 Oppure da riga di comando:
-  Turni.exe richieste | calcola [--apri] [--da-zero] [--mese=2027-03] | importa <file.xlsm> | mese <numero o 2027-01> [--apri]
+  Turni.exe richieste | calendari | calcola [--apri] [--da-zero] [--mese=2027-03 [--stabile]] | importa <file.xlsm> | mese <numero o 2027-01> [--apri]
 (dal Prompt dei comandi meglio con  start /wait Turni.exe ...  cosi il prompt aspetta la fine)
 """
 import json
@@ -371,9 +371,10 @@ def _leggi_mese(testo, cal):
     raise ErroreUtente(f"il mese \"{testo}\" non e nel periodo (scrivilo come 2027-03)")
 
 
-def comando_calcola(apri=False, da_zero=False, mese=None):
+def comando_calcola(apri=False, da_zero=False, mese=None, stabile=False):
     """da_zero: True = ricalcola tutti i mesi, senza riprendere quelli uguali al calcolo precedente.
-    mese: '2027-03' = ricalcola solo quel mese; gli altri restano come sono in Turni.xlsx."""
+    mese: '2027-03' = ricalcola solo quel mese; gli altri restano come sono in Turni.xlsx.
+    stabile: con mese, cambia il meno possibile i turni gia fatti (assenze improvvise, sostituzioni)."""
     from motore import calcola     # OR-Tools si carica solo qui: la finestra si apre prima
     cfg, cal = prepara()
     persone = cfg["persone"]
@@ -413,7 +414,7 @@ def comando_calcola(apri=False, da_zero=False, mese=None):
               f"{len(cal.mesi) * cfg['secondi_per_mese'] * 3 // 120 + 1} minuti)...")
     memoria = {} if da_zero else _leggi_memoria()
     griglia, info = calcola(cal, cfg, fissi, contesto, desideri=desideri, iniziali=iniziali, memoria=memoria,
-                            solo=solo, esistente=esistente)
+                            solo=solo, esistente=esistente, stabile=stabile)
     _salva_memoria(memoria, info["impronte"])
     if griglia is None:
         if info.get("conflitto"):
@@ -428,9 +429,15 @@ def comando_calcola(apri=False, da_zero=False, mese=None):
                    "di dimostrare che sia la migliore (con piu \"secondi_per_mese\" puo migliorare un po')")
     else:
         qualita = "ottima: per ogni mese e dimostrata la migliore possibile"
+    cambiati = ""
+    if solo:
+        n_cambi = sum(griglia.get((p, i), "") != esistente.get((p, i), "")
+                      for i in cal.del_mese(solo) for p in range(len(persone)))
+        cambiati = (f" Turni cambiati rispetto a prima: {n_cambi}"
+                    + (" (cambiando il meno possibile)." if stabile else "."))
     if solo:
         avvisi = [f"Ricalcolato solo {nome_foglio(solo)} il {datetime.now():%d/%m/%Y %H:%M} in {info['tempo']} secondi "
-                  f"(gli altri mesi sono come prima). Soluzione {qualita}.",
+                  f"(gli altri mesi sono come prima). Soluzione {qualita}.{cambiati}",
                   "Gli avvisi dei turni scoperti, delle notti e delle lunghe qui sotto sono solo di questo mese; "
                   "le regole non rispettate sono di tutto il periodo (controlla la prima settimana del mese dopo).", ""]
     else:
@@ -463,6 +470,8 @@ def comando_calcola(apri=False, da_zero=False, mese=None):
         print(f"  Nota: {os.path.basename(file_r)} e aperto in Excel: i turni calcolati (in grigio) ci saranno "
               "la prossima volta che lo apri dal programma.")
     print(f"\nFatto: {file_t}")
+    if cambiati:
+        print(cambiati.strip())
     print(f"Soluzione {qualita.split(':')[0]}. Regole non rispettate: {len(problemi)}. "
           f"Riposi del gruppo A: {sum(s['riposi_A'] for s in numeri.values())}.")
     if desideri:
@@ -525,6 +534,74 @@ def comando_salva_mese(scelta=None, apri=False):
     return file_mese
 
 
+# ======================== CALENDARI PER IL TELEFONO ========================
+NOMI_CODICI = {"M": "Mattina", "P": "Pomeriggio", "S": "Notte", "MP": "Lunga", "PS": "Lunga col serale",
+               "F": "Ferie", "104": "Permesso 104", "VMI": "Visita medica"}
+
+
+def _testo_ics(t):
+    return str(t).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+def _orario(testo):
+    """'07:00-13:30' -> ((7, 0), (13, 30)) oppure None."""
+    try:
+        a, b = str(testo).replace(".", ":").split("-")
+        return tuple(tuple(int(x) for x in v.strip().split(":")) for v in (a, b))
+    except (ValueError, TypeError):
+        return None
+
+
+def comando_calendari(apri=False):
+    """Un file .ics per persona in Calendari\\ con i suoi turni di Turni.xlsx: si manda al telefono (mail,
+    WhatsApp...) e si apre con il calendario (Google, iPhone, Outlook). Con "orari" in config.json, es.
+    {"M": "07:00-13:00"}, gli eventi hanno l'orario; altrimenti durano tutto il giorno.
+    Lo stesso turno ha sempre lo stesso codice (UID): reimportando, i calendari che lo gestiscono aggiornano."""
+    import hashlib
+    from datetime import datetime as dt, timedelta
+    cfg, cal = prepara()
+    file_t = percorso(cfg["file_turni"])
+    if not os.path.exists(file_t):
+        raise ErroreUtente(f"{cfg['file_turni']} non esiste ancora: prima calcola i turni")
+    griglia, _, _ = leggi_griglia(file_t, cal, cfg["persone"])
+    orari = cfg.get("orari") if isinstance(cfg.get("orari"), dict) else {}
+    cartella = percorso("Calendari")
+    os.makedirs(cartella, exist_ok=True)
+    adesso = dt.now().strftime("%Y%m%dT%H%M%S")
+    fatti = 0
+    for p, nome in enumerate(cfg["persone"]):
+        chi = hashlib.sha1(nome.upper().encode()).hexdigest()[:10]
+        righe = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Turni//IT", "CALSCALE:GREGORIAN",
+                 "METHOD:PUBLISH", f"X-WR-CALNAME:{_testo_ics('Turni ' + nome)}"]
+        for i, g in enumerate(cal.giorni):
+            c = griglia.get((p, i), "")
+            if not c:
+                continue
+            righe += ["BEGIN:VEVENT", f"UID:turni-{chi}-{g.data:%Y%m%d}@turni", f"DTSTAMP:{adesso}",
+                      f"SUMMARY:{_testo_ics(f'{NOMI_CODICI.get(c, c)} ({c})' if c not in ASSENZE else NOMI_CODICI.get(c, c))}"]
+            o = _orario(orari.get(c, "")) if c not in ASSENZE else None
+            if o:
+                inizio = dt(g.data.year, g.data.month, g.data.day, *o[0])
+                fine = dt(g.data.year, g.data.month, g.data.day, *o[1])
+                if fine <= inizio:                           # notte: finisce il giorno dopo
+                    fine += timedelta(days=1)
+                righe += [f"DTSTART:{inizio:%Y%m%dT%H%M%S}", f"DTEND:{fine:%Y%m%dT%H%M%S}"]
+            else:
+                righe += [f"DTSTART;VALUE=DATE:{g.data:%Y%m%d}", f"DTEND;VALUE=DATE:{g.data + timedelta(days=1):%Y%m%d}",
+                          "TRANSP:TRANSPARENT"]
+            righe.append("END:VEVENT")
+        righe.append("END:VCALENDAR")
+        sicuro = "".join(ch if ch.isalnum() or ch in " -_." else "_" for ch in nome).strip() or f"persona {p + 1}"
+        with open(os.path.join(cartella, f"Turni {sicuro}.ics"), "w", encoding="utf-8", newline="") as f:
+            f.write("\r\n".join(righe) + "\r\n")
+        fatti += 1
+    print(f"Calendari pronti: {fatti} file in {cartella} (uno per persona). Manda a ognuno il suo file: "
+          "aprendolo sul telefono i turni vanno nel calendario.")
+    if apri:
+        os.startfile(cartella)
+    return cartella
+
+
 def _apri(nome):
     f = percorso(nome)
     if not os.path.exists(f):
@@ -566,9 +643,11 @@ def main(argv):
             gui.avvia()
         elif comando == "richieste":
             comando_richieste()
+        elif comando == "calendari":
+            comando_calendari(apri="--apri" in argv)
         elif comando == "calcola":
             mese = next((a.split("=", 1)[1] for a in argv if a.startswith("--mese=")), None)
-            comando_calcola(apri="--apri" in argv, da_zero="--da-zero" in argv, mese=mese)
+            comando_calcola(apri="--apri" in argv, da_zero="--da-zero" in argv, mese=mese, stabile="--stabile" in argv)
         elif comando == "importa" and len(argv) > 2:
             comando_importa(argv[2])
         elif comando == "mese" and len(argv) > 2:

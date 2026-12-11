@@ -11,7 +11,8 @@ from datetime import datetime
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QIntValidator, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QDialog, QFrame, QHBoxLayout,
-                               QHeaderView, QInputDialog, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton,
+                               QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+                               QPushButton, QRadioButton,
                                QSplitter, QStackedWidget, QStyledItemDelegate, QTableWidget, QTableWidgetItem,
                                QTextEdit, QVBoxLayout, QWidget)
 
@@ -20,7 +21,7 @@ import stile
 import turni
 from calendario import MESI
 from excel import COLONNE_SERVIZIO
-from regole import PS, TURNI, ErroreUtente, carica_config, lunga, notte, squadre_A, voluti
+from regole import ASSENZE, PS, TURNI, ErroreUtente, carica_config, lunga, notte, squadre_A, voluti
 from stile import R_CODICE, R_MANSIONE, R_STATO, R_STILE
 
 SCELTE = (("M", "mattina"), ("P", "pomeriggio"), ("S", "notte"), ("MP", "lunga"), (PS, "lunga col serale"),
@@ -29,6 +30,26 @@ TASTI = {Qt.Key_M: "M", Qt.Key_P: "P", Qt.Key_S: "S", Qt.Key_N: "S", Qt.Key_L: "
          Qt.Key_V: "VMI", Qt.Key_1: "104", Qt.Key_Delete: "", Qt.Key_Backspace: "", Qt.Key_0: ""}
 CARATTERE_MIN, CARATTERE_MAX = 7, 15
 _NIENTE = object()       # nello storico: la cella non aveva una modifica
+
+def _tasto(t):
+    return (f"<span style='background:#eef2ef; border:1px solid #cfd8d3; border-radius:4px; color:#1d2b24; "
+            f"font-weight:700'>&nbsp;{t}&nbsp;</span>")
+
+
+SCORCIATOIE = ("<table cellspacing='0' cellpadding='2'>" + "".join(
+    f"<tr><td style='padding-right:10px; white-space:nowrap'>{k}</td><td>{v}</td></tr>" for k, v in (
+        ("<i>mouse sopra un turno e</i>", ""),
+        (" ".join(_tasto(t) for t in "MPS"), "mattina, pomeriggio, notte (anche N)"),
+        (_tasto("L"), "lunga (MP)"),
+        (f"{_tasto('F')} {_tasto('V')} {_tasto('1')}", "ferie, visita medica, permesso 104"),
+        (f"{_tasto('Canc')} {_tasto('0')}", "cella vuota (non lavora)"),
+        (_tasto("Ctrl+Z"), "annulla l'ultima modifica"),
+        (_tasto("Ctrl+S"), "salva le modifiche"),
+        (_tasto("Ctrl") + " + rotella", "testo piu grande o piu piccolo"),
+        (_tasto("Ctrl+0"), "adatta il mese alla finestra"),
+        (_tasto("Invio"), "conferma i pazienti scritti (Paz M P S)"),
+        (_tasto("Esc"), "rimette il numero di pazienti di prima"),
+    )) + "</table>")
 
 
 class CampoNumero(QStyledItemDelegate):
@@ -175,22 +196,10 @@ class Modifica(QWidget):
         self.dett.setMinimumHeight(60)
         self.dett.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         lv.addWidget(self.dett)
-        lv.addWidget(QLabel("Come si usa", objectName="sezione"))
-        aiuto = QLabel("Clic su una cella: menu dei turni. Mouse sopra e tasto: M P S, L lunga, F ferie, V visita, "
-                       "1 permesso 104, Canc vuota. PS (lunga col serale) dal menu. Ctrl+Z annulla, Ctrl+S salva. "
-                       "Clic sul nome per cambiarlo, clic destro per toglierlo. Ctrl+rotella: zoom.\n"
-                       "Paz M P S: scrivi i pazienti e Invio (servono pazienti/4 infermieri).\n"
-                       "Pillola rossa = regola non rispettata; grassetto = scritto a mano; "
-                       "puntino arancione = modifica non salvata; conteggi rosa = copertura sbagliata.",
-                       objectName="nota", wordWrap=True)
-        lv.addWidget(aiuto)
-        leg = QHBoxLayout()
-        for nome, k in (("blu", "BLU"), ("verde", "VERDE"), ("arancione", "ARANCIONE")):
-            sf, fg = stile.PILLOLA[k]
-            l = QLabel(f"<span style='background:{sf}; color:{fg}; font-weight:700'>&nbsp; M &nbsp;</span> {nome}")
-            leg.addWidget(l)
-        leg.addStretch()
-        lv.addLayout(leg)
+        lv.addWidget(QLabel("Scorciatoie da tastiera", objectName="sezione"))
+        tasti = QLabel(SCORCIATOIE, objectName="nota", wordWrap=True)
+        tasti.setTextFormat(Qt.RichText)
+        lv.addWidget(tasti)
         divisore.addWidget(lato)
         divisore.setStretchFactor(0, 1)
         divisore.setStretchFactor(1, 0)
@@ -586,6 +595,12 @@ class Modifica(QWidget):
             segno = "●  " if codice == attuale else "     "
             a = m.addAction(f"{segno}{codice}   {nome}" if codice else f"{segno}{nome}")
             a.triggered.connect(lambda _=False, c=codice: self.imposta(p, i, c))
+        if g.lavorativo and attuale:
+            m.addSeparator()
+            if attuale not in ASSENZE:
+                m.addAction(f"Chi puo sostituire {self.persone[p]}?...").triggered.connect(
+                    lambda: self.sostituto(p, i))
+            self._menu_scambia(m, p, i)
         richiesta = self.dati["richieste"].get((p, i))
         if richiesta and (p, i) not in self.modifiche:
             m.addSeparator()
@@ -600,20 +615,26 @@ class Modifica(QWidget):
 
     # ---------- modifiche ----------
     def imposta(self, p, i, codice):
-        self.storico.append((p, i, self.griglia.get((p, i), ""), self.modifiche.get((p, i), _NIENTE)))
-        if codice:
-            self.griglia[p, i] = codice
-        else:
-            self.griglia.pop((p, i), None)
-        if codice == self.originale.get((p, i), ""):
-            self.modifiche.pop((p, i), None)
-        else:
-            self.modifiche[p, i] = codice
+        self.imposta_tanti({(p, i): codice})
+
+    def imposta_tanti(self, cambi):
+        """Piu celle insieme (sostituzione, scambio): Ctrl+Z le rimette tutte insieme."""
+        self.storico.append([(p, i, self.griglia.get((p, i), ""), self.modifiche.get((p, i), _NIENTE))
+                             for (p, i) in cambi])
+        for (p, i), codice in cambi.items():
+            if codice:
+                self.griglia[p, i] = codice
+            else:
+                self.griglia.pop((p, i), None)
+            if codice == self.originale.get((p, i), ""):
+                self.modifiche.pop((p, i), None)
+            else:
+                self.modifiche[p, i] = codice
         self.controlla()
         self.aggiorna()
 
     def togli_richiesta(self, p, i):
-        self.storico.append((p, i, self.griglia.get((p, i), ""), self.modifiche.get((p, i), _NIENTE)))
+        self.storico.append([(p, i, self.griglia.get((p, i), ""), self.modifiche.get((p, i), _NIENTE))])
         self.modifiche[p, i] = None
         self.controlla()
         self.aggiorna()
@@ -621,17 +642,147 @@ class Modifica(QWidget):
     def indietro(self):
         if not self._attivo() or not self.storico or not self.isVisible():
             return
-        p, i, turno, modifica = self.storico.pop()
-        if turno:
-            self.griglia[p, i] = turno
-        else:
-            self.griglia.pop((p, i), None)
-        if modifica is _NIENTE:
-            self.modifiche.pop((p, i), None)
-        else:
-            self.modifiche[p, i] = modifica
+        for p, i, turno, modifica in reversed(self.storico.pop()):
+            if turno:
+                self.griglia[p, i] = turno
+            else:
+                self.griglia.pop((p, i), None)
+            if modifica is _NIENTE:
+                self.modifiche.pop((p, i), None)
+            else:
+                self.modifiche[p, i] = modifica
         self.controlla()
         self.aggiorna()
+
+    # ---------- sostituzioni e scambi ----------
+    def problemi_nuovi(self, cambi, base=None):
+        """Regole che si romperebbero facendo i cambi {(p, i): codice} (come modifiche a mano), rispetto a
+        base (i problemi di adesso se None). -> [testi]"""
+        griglia = dict(self.griglia)
+        modifiche = dict(self.modifiche)
+        for k, c in cambi.items():
+            if c:
+                griglia[k] = c
+            else:
+                griglia.pop(k, None)
+            modifiche[k] = c
+        fissi = turni.fissi_con_modifiche(self.dati["richieste"], modifiche)[0]
+        problemi = turni.controlla(self.cal, self.cfg, griglia, fissi, self.dati["contesto"])[0]
+        prima = set(self.problemi if base is None else base)
+        return [x for x in problemi if x not in prima]
+
+    def _ore_mese(self, q):
+        ore = self.cfg["ore"]
+        return sum(ore.get(self.griglia.get((q, j), ""), 0) for j in self.giorni)
+
+    def _menu_scambia(self, menu, p, i):
+        """Sottomenu "Scambia con...": chi quel giorno fa un altro turno; accanto se lo scambio rompe regole."""
+        attuale = self.griglia.get((p, i), "")
+        altri = [q for q in range(self.nP) if q != p and self.griglia.get((q, i), "") != attuale
+                 and self.griglia.get((q, i), "") not in ASSENZE]
+        if not altri:
+            return
+        sotto = menu.addMenu(f"Scambia il turno di {self.persone[p]} con...")
+        prova = []
+        for q in altri:
+            suo = self.griglia.get((q, i), "")
+            nuovi = self.problemi_nuovi({(p, i): suo, (q, i): attuale})
+            prova.append((len(nuovi), self.persone[q], q, suo, nuovi))
+        for n, nome, q, suo, nuovi in sorted(prova):
+            esito = "✔ nessuna regola rotta" if not n else f"⚠ {n} regole non rispettate"
+            a = sotto.addAction(f"{nome}  ({suo or 'riposo'} ↔ {attuale})   {esito}")
+            if nuovi:
+                a.setToolTip("\n".join(nuovi[:6]))
+            a.triggered.connect(lambda _=False, q=q, suo=suo: self.imposta_tanti({(p, i): suo, (q, i): attuale}))
+        sotto.setToolTipsVisible(True)
+
+    def sostituto(self, p, i):
+        """Assenza improvvisa: chi e a riposo quel giorno e puo fare il turno senza rompere regole."""
+        g = self.cal.giorni[i]
+        turno = self.griglia.get((p, i), "")
+        d = QDialog(self)
+        d.setWindowTitle("Chi puo sostituire?")
+        d.setMinimumWidth(620)
+        v = QVBoxLayout(d)
+        v.setContentsMargins(20, 18, 20, 16)
+        v.addWidget(QLabel(f"{self.persone[p]} non puo fare '{turno}' {g.nome.lower()} {g.data:%d/%m/%Y}",
+                           objectName="sezione"))
+        riga = QHBoxLayout()
+        riga.addWidget(QLabel(f"Al posto del turno, a {self.persone[p]} metto:"))
+        assenza = QComboBox()
+        for c, nome in (("F", "F  ferie"), ("104", "104  permesso"), ("VMI", "VMI  visita medica"),
+                        ("", "vuota (non lavora)")):
+            assenza.addItem(nome, c)
+        riga.addWidget(assenza)
+        riga.addStretch()
+        v.addLayout(riga)
+        v.addWidget(QLabel(f"Chi e a riposo quel giorno e potrebbe fare '{turno}' (prima chi non rompe regole, "
+                           "poi chi ha meno ore nel mese):", objectName="nota", wordWrap=True))
+        elenco = QListWidget()
+        elenco.setMinimumHeight(260)
+        v.addWidget(elenco)
+        spiega = QLabel("", objectName="nota", wordWrap=True)
+        v.addWidget(spiega)
+        v.addWidget(QLabel("Se nessuno va bene: metti solo l'assenza e usa \"Calcola un solo mese\" con "
+                           "\"cambia il meno possibile\".", objectName="nota", wordWrap=True))
+        bt = QHBoxLayout()
+        b_solo = QPushButton("Metti solo l'assenza")
+        b_ok = QPushButton("Sostituisci", objectName="primario", default=True)
+        bt.addWidget(b_solo)
+        bt.addStretch()
+        bt.addWidget(QPushButton("Annulla", clicked=d.reject))
+        bt.addWidget(b_ok)
+        v.addLayout(bt)
+
+        def riempi():
+            elenco.clear()
+            ass = assenza.currentData()
+            base = self.problemi_nuovi({(p, i): ass}, base=[])         # tutti i problemi con l'assenza
+            righe = []
+            for q in range(self.nP):
+                if q == p or self.griglia.get((q, i), ""):
+                    continue
+                nuovi = self.problemi_nuovi({(p, i): ass, (q, i): turno}, base=base)
+                righe.append((len(nuovi), self._ore_mese(q), self.persone[q], q, nuovi))
+            for n, ore, nome, q, nuovi in sorted(righe):
+                gruppo = "A" if q < self.nA else "B"
+                esito = "✔ nessuna regola rotta" if not n else f"⚠ {n} regole non rispettate"
+                it = QListWidgetItem(f"{nome}   (gruppo {gruppo}, {ore:g} ore nel mese)   {esito}")
+                it.setData(Qt.UserRole, q)
+                it.setToolTip("\n".join(nuovi[:8]) if nuovi else "Puo fare il turno senza problemi.")
+                elenco.addItem(it)
+            if not righe:
+                elenco.addItem("Nessuno e a riposo quel giorno.")
+            elenco.setCurrentRow(0)
+
+        def mostra():
+            it = elenco.currentItem()
+            spiega.setText(it.toolTip() if it is not None and it.data(Qt.UserRole) is not None else "")
+
+        def applica(con_sostituto):
+            cambi = {(p, i): assenza.currentData()}
+            if con_sostituto:
+                it = elenco.currentItem()
+                if it is None or it.data(Qt.UserRole) is None:
+                    return
+                cambi[it.data(Qt.UserRole), i] = turno
+            d.accept()
+            self.imposta_tanti(cambi)
+            self.finestra.stato(f"{g.data:%d/%m}: {self.persone[p]} {assenza.currentData() or 'non lavora'}"
+                                + (f", '{turno}' a {self.persone[list(cambi)[1][0]]}" if con_sostituto else "")
+                                + " (da salvare). Ctrl+Z annulla tutto insieme.")
+
+        assenza.currentIndexChanged.connect(lambda _: riempi())
+        elenco.currentItemChanged.connect(lambda *_: mostra())
+        elenco.itemDoubleClicked.connect(lambda _: applica(True))
+        b_ok.clicked.connect(lambda: applica(True))
+        b_solo.clicked.connect(lambda: applica(False))
+        self.setCursor(Qt.WaitCursor)
+        try:
+            riempi()
+        finally:
+            self.unsetCursor()
+        d.exec()
 
     def annulla(self):
         if self._attivo() and self.modifiche and stile.domanda(

@@ -12,7 +12,9 @@ Programma per Windows che calcola i turni di lavoro di un reparto per un anno in
 1. In `Richieste.xlsx` si scrivono solo le decisioni fisse: ferie, permessi, turni obbligati, oppure richieste "se possibile" (`M?`, `P?`, `S?`, `MP?`, `R?`).
 2. Il programma calcola un mese alla volta, guardando avanti di una settimana, e scrive `Turni.xlsx`: un foglio per mese, riepilogo annuale e avvisi.
 3. Gli infermieri che servono si possono far dipendere dai pazienti di ogni turno (un infermiere ogni 4 pazienti), dalla pagina *Gestione pazienti*.
-4. Un controllo indipendente (`verifica.py`) rilegge il risultato e segnala ogni regola non rispettata. Se un mese è impossibile, il programma indica quali richieste sono in conflitto.
+4. Assenze improvvise: "Chi può sostituire?" propone chi è a riposo e può fare il turno senza rompere regole; "Scambia" scambia i turni di due persone controllando le regole; "Calcola un solo mese" può cambiare il meno possibile i turni già fatti.
+5. "Calendari per il telefono" crea un file `.ics` per persona, da aprire con Google Calendar, iPhone o Outlook.
+6. Un controllo indipendente (`verifica.py`) rilegge il risultato e segnala ogni regola non rispettata. Se un mese è impossibile, il programma indica quali richieste sono in conflitto.
 
 Le regole complete sono in [`LEGGIMI.txt`](LEGGIMI.txt) e in `sorgenti/regole.py`.
 

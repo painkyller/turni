@@ -22,14 +22,17 @@ passa da "Modifica i turni" a "Gestione pazienti" e viceversa.
                   "Calcola un solo mese" -> ricalcola solo il mese scelto; gli altri restano come
                   sono (il mese si attacca a quello prima e cerca di non cambiare la prima settimana
                   del mese dopo, che non si ricalcola: se diventa rossa controllala). Serve aver gia
-                  calcolato tutto il periodo almeno una volta.
+                  calcolato tutto il periodo almeno una volta. Con la spunta "Cambia il meno possibile"
+                  (gia messa) si cambiano solo i turni che servono: per un'assenza improvvisa di solito
+                  cambiano 2-3 celle invece di decine. Senza spunta il mese si ricalcola liberamente.
                   "Apri i turni (Excel)"
   MESI A PARTE    scegli il mese nell'elenco e "Salva il mese": crea Mesi\Turni Gennaio 2027.xlsx
                   (solo quel mese, con conteggi e totali) e lo apre; "Cartella Mesi" la apre
+                  "Calendari per il telefono" -> un file per persona in Calendari (vedi sotto)
   PROGRAMMA       "Impostazioni" -> periodo, gruppo A, infermieri al giorno, notti, lunghe, ore,
                   pazienti per infermiere e massimi, giorni chiusi, feste in piu (es. "29-06 Patrono"),
                   file dell'anno prima (controlla i valori prima di salvarli)
-                  "Controlla aggiornamenti", "Istruzioni" (questo file)
+                  "Aggiornamenti", tasto "?" (guida veloce), "Istruzioni" (questo file)
 Nel riquadro "Messaggi" il programma scrive cosa sta facendo, gli avvisi e gli errori (in rosso).
 
 Passi:
@@ -95,6 +98,27 @@ MODIFICA I TURNI A MANO
   Richieste_backup_....xlsx. Nel gruppo A la persona nuova va in fondo al gruppo A: siccome il
   gruppo A si divide a meta (A-1 e A-2), prima di confermare il programma mostra i sottogruppi.
 
+ASSENZE IMPROVVISE E SCAMBI
+  Nella pagina "Modifica i turni", clic su un turno:
+  - "Chi puo sostituire <nome>?": scegli cosa mettere alla persona (F, 104, VMI o vuota) e il programma
+    elenca chi e a riposo quel giorno: prima chi puo fare il turno senza rompere nessuna regola, poi chi
+    ha meno ore nel mese (mouse fermo su un nome: le regole che si romperebbero). "Sostituisci" mette
+    insieme l'assenza e il sostituto; "Metti solo l'assenza" se nessuno va bene (poi usa "Calcola un
+    solo mese" con "Cambia il meno possibile").
+  - "Scambia il turno di <nome> con...": chi quel giorno fa un turno diverso (o riposa); accanto c'e se
+    lo scambio rompe regole. Scegliendolo i due turni si scambiano.
+  Ctrl+Z annulla tutta la sostituzione o tutto lo scambio in un colpo. Poi "Salva", come sempre.
+
+CALENDARI PER IL TELEFONO
+  "Calendari per il telefono" (barra a sinistra) crea nella cartella Calendari un file per ogni persona
+  (es. "Turni Rossi.ics") con tutti i suoi turni e le assenze del periodo. Manda a ognuno il suo file
+  (mail, WhatsApp...): aprendolo sul telefono i turni entrano nel calendario (Google Calendar, iPhone,
+  Outlook). Dopo un ricalcolo rifai i calendari e rimandali: lo stesso giorno ha sempre lo stesso codice,
+  quindi i calendari che lo supportano aggiornano il turno invece di duplicarlo (in Google Calendar,
+  se vedi doppioni, elimina prima il calendario vecchio).
+  Di base i turni sono "tutto il giorno". Per avere gli orari aggiungi in config.json, per esempio:
+    "orari": {"M": "07:00-13:30", "P": "13:30-20:00", "S": "20:00-07:00", "MP": "07:00-20:00", "PS": "07:00-23:00"}
+
 PAZIENTI PER TURNO
   Pagina "Gestione pazienti": il pulsante arancione in fondo a destra passa dalla tabella dei turni
   alla pagina dei pazienti (e ripremuto torna ai turni). Per ogni giorno del mese: i pazienti di
@@ -145,7 +169,7 @@ IMPOSTAZIONI (si cambiano dalla finestra; sono salvate in config.json)
 
 AGGIORNAMENTI DEL PROGRAMMA
   All'avvio il programma controlla da solo (in silenzio) se su internet c'e una versione nuova: se c'e,
-  chiede se installarla. Si puo controllare anche col comando "Controlla aggiornamenti" nella barra
+  chiede se installarla. Si puo controllare anche col comando "Aggiornamenti" nella barra
   a sinistra (PROGRAMMA). La versione che hai e scritta nel titolo e in fondo alla barra.
   L'aggiornamento cambia solo il programma (Turni.exe, cartella _internal, LEGGIMI.txt): impostazioni,
   richieste, turni e mesi salvati non vengono toccati. Il programma si chiude e si riapre da solo; se

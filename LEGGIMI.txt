@@ -1,11 +1,14 @@
 TURNI
 =====
 Copyright (c) 2026 Vincenzo Giordano. Tutti i diritti riservati.
-Gratis per uso personale e, per aziende ed enti, in prova per 30 giorni: poi per lavoro serve una
-licenza a pagamento o un permesso scritto dell'autore (contatto: https://github.com/painkyller).
+Prova gratuita di 30 giorni per tutti. Poi per calcolare e modificare i turni serve un codice di
+attivazione da chiedere all'autore (painkyller2003@yahoo.it): gratuito per uso personale, con
+licenza a pagamento o permesso scritto per lavoro. Il codice si incolla in "Licenza e codice", nella
+barra a sinistra. Finita la prova, senza codice si vede e si salva solo il mese dopo quello della
+scadenza (es. scade il 15 gennaio: solo febbraio). I file già creati restano tuoi.
 Non si può vendere, ridistribuire o modificare senza il suo consenso. I turni calcolati vanno
 sempre controllati da chi è responsabile del reparto.
-La licenza si accetta al primo avvio e si rilegge dal comando "Licenza" nella barra a sinistra.
+La licenza si accetta al primo avvio e si rilegge dal comando "Licenza e codice" nella barra a sinistra.
 Testo completo, in italiano e inglese: _internal\licenze\LICENZA.txt
 
 Programma per calcolare i turni. Funziona su qualsiasi PC Windows a 64 bit senza installare
@@ -43,7 +46,7 @@ passa da "Modifica i turni" a "Gestione pazienti" e viceversa.
   PROGRAMMA       "Impostazioni" -> periodo, gruppo A, infermieri al giorno, notti, lunghe, ore,
                   pazienti per infermiere e massimi, giorni chiusi, feste in piu (es. "29-06 Patrono"),
                   file dell'anno prima (controlla i valori prima di salvarli)
-                  "Aggiorna programma", "Licenza"; sotto il libro (questo file) e "?" (guida veloce)
+                  "Aggiorna programma", "Licenza e codice"; sotto il libro (questo file) e "?" (guida veloce)
 Nel riquadro "Messaggi" il programma scrive cosa sta facendo, gli avvisi e gli errori (in rosso).
 
 Passi:

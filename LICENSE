@@ -11,8 +11,10 @@ Il Programma, il suo nome, il suo aspetto e la sua documentazione appartengono a
 (l'"Autore"). Ricevi solo il permesso di usarlo: non ti viene venduto né ceduto.
 
 2. COSA PUOI FARE GRATIS
-a) Usare il Programma per scopi personali, fuori da qualsiasi attività lavorativa o professionale.
-b) Provarlo nella tua organizzazione per 30 giorni dalla prima installazione, una sola volta.
+a) Provare il Programma per 30 giorni dal primo avvio, una sola volta, per uso personale o nella tua
+   organizzazione.
+b) Dopo la prova, continuare a usarlo per scopi personali, fuori da qualsiasi attività lavorativa o
+   professionale, con un codice di attivazione gratuito da chiedere all'Autore.
 c) Fare le copie di sicurezza necessarie e usare come vuoi i file che crei con il Programma
    (turni, riepiloghi, calendari, PDF): sono tuoi.
 d) Far conoscere il Programma dando il link alla pagina ufficiale:
@@ -24,7 +26,11 @@ sanitarie, cooperative, associazioni e professionisti richiede una licenza a pag
 per iscritto con l'Autore. Vale anche se a usarlo è un singolo dipendente per organizzare il
 lavoro. Senza licenza, finita la prova, l'uso deve cessare.
 
-4. PERMESSI SPECIALI
+4. CODICE DI ATTIVAZIONE E PERMESSI SPECIALI
+Finita la prova, per calcolare e modificare i turni serve un codice di attivazione rilasciato
+dall'Autore. Senza codice il Programma mostra e salva solo il mese successivo a quello della scadenza;
+i file già creati restano tuoi. Il codice vale per la persona o l'organizzazione a cui è intestato,
+fino alla scadenza indicata: non si può cedere né pubblicare.
 L'Autore può concedere per iscritto l'uso gratuito o condizioni diverse a singole persone o
 organizzazioni.
 
@@ -36,6 +42,7 @@ c) Modificarlo, tradurlo o creare programmi derivati.
 d) Decompilarlo o ricavarne il codice sorgente.
 e) Togliere o cambiare il nome dell'Autore e le note di copyright.
 f) Usare il nome o il logo del Programma per altri prodotti.
+g) Aggirare o disattivare la prova e il codice di attivazione.
 
 Restano salvi i casi in cui la legge lo permette comunque (per esempio gli articoli 64-ter e
 64-quater della legge 22 aprile 1941, n. 633) e quanto scritto al punto 6.
@@ -52,7 +59,8 @@ correggere gli errori di quelle modifiche.
 7. DATI E AVVERTENZE
 Richieste, turni, indirizzi e numeri dei pazienti restano sul computer in cui usi il Programma:
 l'Autore non li riceve. Il Programma si collega a GitHub solo per cercare e scaricare gli
-aggiornamenti. Chi lo usa è responsabile dei dati personali che inserisce e che invia.
+aggiornamenti. Anche l'accettazione della licenza, le date della prova e il codice restano solo sul
+computer. Chi lo usa è responsabile dei dati personali che inserisce e che invia.
 I turni sono una proposta calcolata dal computer. Prima di usarli, chi è responsabile del reparto
 deve controllarli, compreso il rispetto delle leggi, dei contratti di lavoro e del personale
 necessario per l'assistenza.
@@ -70,14 +78,14 @@ La licenza vale finché ne rispetti le condizioni. Se le violi, perdi il diritto
 Programma e devi cancellarlo.
 
 10. VERSIONI
-Questa licenza vale dalla versione 2.5.0. Le versioni precedenti restano sotto la licenza con cui
+Questa licenza vale dalla versione 2.6.0. Le versioni precedenti restano sotto la licenza con cui
 sono state distribuite. Le versioni future possono avere condizioni diverse.
 
 11. LEGGE E LINGUA
 Si applica la legge italiana, salve le tutele inderogabili del paese in cui vive il consumatore.
 Il testo inglese è una traduzione: in caso di differenze vale il testo italiano.
 
-Contatti e richieste di permesso: https://github.com/painkyller
+Contatti, codici di attivazione e richieste di permesso: painkyller2003@yahoo.it
 
 ==================================================================================================
 
@@ -92,8 +100,10 @@ The Program, its name, its appearance and its documentation belong to Vincenzo G
 "Author"). You only receive permission to use it: it is not sold or transferred to you.
 
 2. WHAT YOU MAY DO FREE OF CHARGE
-a) Use the Program for personal purposes, outside any work or professional activity.
-b) Try it in your organisation for 30 days from the first installation, once only.
+a) Try the Program for 30 days from the first launch, once only, for personal use or in your
+   organisation.
+b) After the trial, keep using it for personal purposes, outside any work or professional activity,
+   with a free activation code requested from the Author.
 c) Make the necessary backup copies and use the files you create with the Program (schedules,
    summaries, calendars, PDFs) as you wish: they are yours.
 d) Tell others about the Program by sharing the link to the official page:
@@ -105,7 +115,10 @@ cooperatives, associations and professionals requires a paid licence, agreed in 
 Author. This also applies when a single employee uses the Program to organise work. Without a
 licence, use must stop when the trial ends.
 
-4. SPECIAL PERMISSIONS
+4. ACTIVATION CODE AND SPECIAL PERMISSIONS
+After the trial, an activation code issued by the Author is needed to calculate and edit schedules.
+Without a code the Program only shows and saves the month after the one in which the trial or the code
+expired; the files already created remain yours. The code is valid for the person or organisation named in it, until the expiry date shown: it may not be transferred or published.
 The Author may grant free use or different terms, in writing, to individual people or
 organisations.
 
@@ -118,6 +131,7 @@ c) Modify it, translate it or create derivative programs.
 d) Decompile it or extract its source code.
 e) Remove or change the Author's name and the copyright notices.
 f) Use the Program's name or logo for other products.
+g) Bypass or disable the trial and the activation code.
 
 This does not affect cases where the law allows it anyway (for example Articles 64-ter and
 64-quater of Italian Law no. 633 of 22 April 1941) or what is stated in section 6.
@@ -133,7 +147,8 @@ for your own use and the reverse engineering needed to debug those modifications
 7. DATA AND IMPORTANT NOTES
 Requests, schedules, addresses and patient numbers stay on the computer where you use the Program:
 the Author does not receive them. The Program connects to GitHub only to look for and download
-updates. Users are responsible for the personal data they enter and send.
+updates. The licence acceptance, the trial dates and the code also stay only on the computer. Users
+are responsible for the personal data they enter and send.
 The schedules are a proposal calculated by a computer. Before they are used, the person in charge of
 the ward must check them, including compliance with the law and employment contracts and the
 staffing needed for patient care.
@@ -151,11 +166,11 @@ This licence lasts as long as you comply with its terms. If you breach them, you
 use the Program and must delete it.
 
 10. VERSIONS
-This licence applies from version 2.5.0. Earlier versions remain under the licence they were
+This licence applies from version 2.6.0. Earlier versions remain under the licence they were
 distributed with. Future versions may have different terms.
 
 11. LAW AND LANGUAGE
 Italian law applies, without prejudice to the mandatory protections of the consumer's country of
 residence. This English text is a translation: if there are differences, the Italian text prevails.
 
-Contact and permission requests: https://github.com/painkyller
+Contact, activation codes and permission requests: painkyller2003@yahoo.it

@@ -25,10 +25,10 @@ Qui si trova solo il programma pronto all'uso: il codice sorgente non è pubblic
 
 Copyright (c) 2026 Vincenzo Giordano. Tutti i diritti riservati.
 
-**Italiano:** gratis per uso personale. Aziende, enti, strutture sanitarie, associazioni e professionisti possono provarlo gratis per 30 giorni; poi per lavoro serve una licenza a pagamento o un permesso scritto dell'autore. Non si può vendere, ridistribuire o modificare senza il suo consenso scritto. Scaricandolo accetti la [licenza completa](LICENSE).
+**Italiano:** prova gratuita di 30 giorni per tutti. Poi per calcolare e modificare i turni serve un codice di attivazione da chiedere all'autore: gratuito per uso personale; per lavoro (aziende, enti, strutture sanitarie, associazioni e professionisti) con una licenza a pagamento o un permesso scritto. Finita la prova, senza codice si vede e si salva solo il mese dopo quello della scadenza. Non si può vendere, ridistribuire o modificare senza il consenso scritto dell'autore. Scaricandolo accetti la [licenza completa](LICENSE).
 
-**English:** free for personal use. Companies, public bodies, healthcare facilities, associations and professionals may try it free of charge for 30 days; after that, professional use requires a paid licence or the author's written permission. It may not be sold, redistributed or modified without the author's written consent. By downloading it you accept the [full licence](LICENSE) (Italian and English).
+**English:** 30-day free trial for everyone. After that, calculating and editing shifts requires an activation code from the author: free for personal use; for work (companies, public bodies, healthcare facilities, associations and professionals) with a paid licence or written permission. Once the trial is over, without a code only the month after the expiry month can be viewed and saved. It may not be sold, redistributed or modified without the author's written consent. By downloading it you accept the [full licence](LICENSE) (Italian and English).
 
 Le librerie di altri autori restano sotto le loro licenze.
 
-Per una licenza o un permesso / For a licence or permission: [painkyller](https://github.com/painkyller)
+Per chiedere un codice, una licenza o un permesso / For a code, a licence or permission: painkyller2003@yahoo.it

@@ -1,0 +1,161 @@
+(English version below)
+
+LICENZA D'USO DI TURNI
+Copyright (c) 2026 Vincenzo Giordano. Tutti i diritti riservati.
+
+Scaricando, installando o usando Turni (il "Programma") accetti questa licenza. Se non sei
+d'accordo, non usarlo.
+
+1. TITOLARITÀ
+Il Programma, il suo nome, il suo aspetto e la sua documentazione appartengono a Vincenzo Giordano
+(l'"Autore"). Ricevi solo il permesso di usarlo: non ti viene venduto né ceduto.
+
+2. COSA PUOI FARE GRATIS
+a) Usare il Programma per scopi personali, fuori da qualsiasi attività lavorativa o professionale.
+b) Provarlo nella tua organizzazione per 30 giorni dalla prima installazione, una sola volta.
+c) Fare le copie di sicurezza necessarie e usare come vuoi i file che crei con il Programma
+   (turni, riepiloghi, calendari, PDF): sono tuoi.
+d) Far conoscere il Programma dando il link alla pagina ufficiale:
+   https://github.com/painkyller/turni
+
+3. USO PROFESSIONALE
+Dopo la prova, l'uso da parte o per conto di aziende, enti pubblici o privati, strutture
+sanitarie, cooperative, associazioni e professionisti richiede una licenza a pagamento, concordata
+per iscritto con l'Autore. Vale anche se a usarlo è un singolo dipendente per organizzare il
+lavoro. Senza licenza, finita la prova, l'uso deve cessare.
+
+4. PERMESSI SPECIALI
+L'Autore può concedere per iscritto l'uso gratuito o condizioni diverse a singole persone o
+organizzazioni.
+
+5. COSA NON PUOI FARE SENZA IL CONSENSO SCRITTO DELL'AUTORE
+a) Vendere, noleggiare o concedere a pagamento il Programma, da solo o dentro un altro prodotto
+   o servizio.
+b) Distribuirlo a terzi o pubblicarlo altrove: si scarica solo dalla pagina ufficiale.
+c) Modificarlo, tradurlo o creare programmi derivati.
+d) Decompilarlo o ricavarne il codice sorgente.
+e) Togliere o cambiare il nome dell'Autore e le note di copyright.
+f) Usare il nome o il logo del Programma per altri prodotti.
+
+Restano salvi i casi in cui la legge lo permette comunque (per esempio gli articoli 64-ter e
+64-quater della legge 22 aprile 1941, n. 633) e quanto scritto al punto 6.
+
+6. COMPONENTI DI ALTRI
+Il Programma contiene componenti di altri autori, che restano sotto le loro licenze: l'elenco è
+nella cartella _internal\licenze. Per quei componenti valgono le loro licenze, anche
+quando ti danno più diritti di questa.
+In particolare le librerie Qt e PySide6 sono usate con la licenza GNU LGPL versione 3: puoi
+sostituire i loro file con una versione modificata compatibile. Solo per questo scopo sono
+permessi la modifica del Programma per uso proprio e il reverse engineering necessario a
+correggere gli errori di quelle modifiche.
+
+7. DATI E AVVERTENZE
+Richieste, turni, indirizzi e numeri dei pazienti restano sul computer in cui usi il Programma:
+l'Autore non li riceve. Il Programma si collega a GitHub solo per cercare e scaricare gli
+aggiornamenti. Chi lo usa è responsabile dei dati personali che inserisce e che invia.
+I turni sono una proposta calcolata dal computer. Prima di usarli, chi è responsabile del reparto
+deve controllarli, compreso il rispetto delle leggi, dei contratti di lavoro e del personale
+necessario per l'assistenza.
+
+8. GARANZIA E RESPONSABILITÀ
+Per l'uso gratuito e in prova il Programma è fornito così com'è, senza garanzia che sia privo di
+errori o adatto a uno scopo particolare. Nei limiti permessi dalla legge, l'Autore non risponde dei
+danni causati dall'uso o dal mancato funzionamento del Programma, compresa la perdita di dati: fai
+copie di sicurezza. Questi limiti non valgono in caso di dolo o colpa grave dell'Autore, né dove la
+legge non li permette, e non tolgono i diritti che la legge riconosce ai consumatori.
+Per le licenze a pagamento vale quanto scritto nel contratto.
+
+9. DURATA
+La licenza vale finché ne rispetti le condizioni. Se le violi, perdi il diritto di usare il
+Programma e devi cancellarlo.
+
+10. VERSIONI
+Questa licenza vale dalla versione 2.5.0. Le versioni precedenti restano sotto la licenza con cui
+sono state distribuite. Le versioni future possono avere condizioni diverse.
+
+11. LEGGE E LINGUA
+Si applica la legge italiana, salve le tutele inderogabili del paese in cui vive il consumatore.
+Il testo inglese è una traduzione: in caso di differenze vale il testo italiano.
+
+Contatti e richieste di permesso: https://github.com/painkyller
+
+==================================================================================================
+
+TURNI END USER LICENCE
+Copyright (c) 2026 Vincenzo Giordano. All rights reserved.
+
+By downloading, installing or using Turni (the "Program") you accept this licence. If you do not
+agree, do not use it.
+
+1. OWNERSHIP
+The Program, its name, its appearance and its documentation belong to Vincenzo Giordano (the
+"Author"). You only receive permission to use it: it is not sold or transferred to you.
+
+2. WHAT YOU MAY DO FREE OF CHARGE
+a) Use the Program for personal purposes, outside any work or professional activity.
+b) Try it in your organisation for 30 days from the first installation, once only.
+c) Make the necessary backup copies and use the files you create with the Program (schedules,
+   summaries, calendars, PDFs) as you wish: they are yours.
+d) Tell others about the Program by sharing the link to the official page:
+   https://github.com/painkyller/turni
+
+3. PROFESSIONAL USE
+After the trial, use by or on behalf of companies, public or private bodies, healthcare facilities,
+cooperatives, associations and professionals requires a paid licence, agreed in writing with the
+Author. This also applies when a single employee uses the Program to organise work. Without a
+licence, use must stop when the trial ends.
+
+4. SPECIAL PERMISSIONS
+The Author may grant free use or different terms, in writing, to individual people or
+organisations.
+
+5. WHAT YOU MAY NOT DO WITHOUT THE AUTHOR'S WRITTEN CONSENT
+a) Sell, rent or otherwise charge for the Program, on its own or as part of another product or
+   service.
+b) Distribute it to third parties or publish it elsewhere: it may only be downloaded from the
+   official page.
+c) Modify it, translate it or create derivative programs.
+d) Decompile it or extract its source code.
+e) Remove or change the Author's name and the copyright notices.
+f) Use the Program's name or logo for other products.
+
+This does not affect cases where the law allows it anyway (for example Articles 64-ter and
+64-quater of Italian Law no. 633 of 22 April 1941) or what is stated in section 6.
+
+6. THIRD-PARTY COMPONENTS
+The Program contains components by other authors, which remain under their own licences: they are
+listed in the _internal\licenze folder. Those components are governed by their own licences,
+even where they give you more rights than this one.
+In particular, the Qt and PySide6 libraries are used under the GNU LGPL version 3: you may replace
+their files with a compatible modified version. For this purpose only, modification of the Program
+for your own use and the reverse engineering needed to debug those modifications are permitted.
+
+7. DATA AND IMPORTANT NOTES
+Requests, schedules, addresses and patient numbers stay on the computer where you use the Program:
+the Author does not receive them. The Program connects to GitHub only to look for and download
+updates. Users are responsible for the personal data they enter and send.
+The schedules are a proposal calculated by a computer. Before they are used, the person in charge of
+the ward must check them, including compliance with the law and employment contracts and the
+staffing needed for patient care.
+
+8. WARRANTY AND LIABILITY
+For free and trial use, the Program is provided as is, with no warranty that it is free of errors or
+fit for a particular purpose. To the extent permitted by law, the Author is not liable for damage
+caused by using the Program or by its failure to work, including loss of data: make backup copies.
+These limits do not apply in case of the Author's wilful misconduct or gross negligence, nor where
+the law does not allow them, and they do not take away the rights the law gives to consumers.
+For paid licences, the terms of the contract apply.
+
+9. TERM
+This licence lasts as long as you comply with its terms. If you breach them, you lose the right to
+use the Program and must delete it.
+
+10. VERSIONS
+This licence applies from version 2.5.0. Earlier versions remain under the licence they were
+distributed with. Future versions may have different terms.
+
+11. LAW AND LANGUAGE
+Italian law applies, without prejudice to the mandatory protections of the consumer's country of
+residence. This English text is a translation: if there are differences, the Italian text prevails.
+
+Contact and permission requests: https://github.com/painkyller

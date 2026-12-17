@@ -12,10 +12,11 @@ Gli aggiornamenti si fanno dal programma, con "Aggiorna programma": i tuoi file 
 ## Cosa fa
 
 - Legge da `Richieste.xlsx` ferie, permessi, turni obbligati e richieste "se possibile".
-- Calcola un mese alla volta e scrive `Turni.xlsx`: un foglio per mese, riepilogo annuale e avvisi.
+- Calcola un mese alla volta e scrive `Turni <anno>.xlsx`: un foglio per mese, riepilogo annuale e avvisi.
 - Propone chi può sostituire un'assenza improvvisa e controlla gli scambi tra due persone.
 - Crea i calendari per il telefono e apre i messaggi per inviarli (email, Teams, WhatsApp).
 - Ricontrolla il risultato e segnala ogni regola non rispettata.
+- Funziona in italiano e in inglese: la lingua si cambia con il tasto del globo / Available in Italian and English: use the globe button.
 
 Le istruzioni complete sono in [`LEGGIMI.txt`](LEGGIMI.txt).
 

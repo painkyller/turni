@@ -15,13 +15,15 @@ Programma per calcolare i turni. Funziona su qualsiasi PC Windows a 64 bit senza
 niente: copia TUTTA la cartella (Turni.exe da solo non basta, servono i file in _internal).
 Dalla versione 2.0 la finestra e nuova (barra verde a sinistra, turni come pillole colorate);
 calcolo, regole e file Excel sono gli stessi di prima.
+Il programma si apre una volta sola: se e gia aperto avvisa, cosi due finestre non si cancellano le modifiche
+a vicenda.
 
 LINGUA (ITALIANO / INGLESE)
 Il tasto col globo, accanto al "?" in fondo alla barra verde, cambia la lingua: il programma si chiude e
-si riapre da solo (se ci sono modifiche non salvate chiede prima). Turni, richieste e impostazioni non
+si riapre da solo (le modifiche si salvano prima). Turni, richieste e impostazioni non
 cambiano. Restano in italiano in tutte e due le lingue, perche il programma li rilegge, i codici dei turni, i
 nomi dei file e delle cartelle e quelli dei fogli di Excel ("Gen 2027", Riepilogo, Avvisi). I file Excel gia
-fatti cambiano lingua la prossima volta che vengono scritti (calcolo o Salva).
+fatti cambiano lingua la prossima volta che vengono scritti (calcolo o modifica).
 In inglese il tasto col libro apre le istruzioni in inglese (_internal\INSTRUCTIONS.txt).
 
 COME SI USA
@@ -34,7 +36,13 @@ passa da "Modifica i turni" a "Gestione pazienti" e viceversa.
                   "Gestione pazienti" -> i pazienti di ogni turno e gli infermieri che servono
   RICHIESTE       le richieste (ferie, permessi, turni fissi) si scrivono nella tabella della pagina
                   "Modifica i turni" (quelle del coordinatore nella pagina "Coordinatore")
-                  "Importa assenze" -> scegli il vecchio Excel con le macro
+                  "Importa foglio turni" -> scegli un foglio Excel di turni (un mese o l'anno), per esempio
+                  uno fatto con "Salva foglio" e poi corretto e salvato in Excel. Il programma dice quante
+                  celle sono diverse e in quali mesi; se confermi le mette nella tabella come scritte a
+                  mano (il calcolo non le cambia) e "Annulla l'ultima" le toglie tutte insieme. Una cella
+                  vuota nel foglio si svuota anche nel programma. Le persone si riconoscono dal nome. Se i
+                  turni non sono ancora calcolati si parte da quelli del foglio: restano fissi solo le
+                  assenze e i turni in grassetto
   CALCOLO         "CALCOLA I TURNI" -> crea Turni <anno>.xlsx e lo apre (qualche minuto, con la barra
                   di avanzamento in basso: la parte arancione sono i mesi fatti, la luce che
                   scorre dice che il programma sta lavorando)
@@ -62,7 +70,7 @@ Passi:
   a) La prima volta apri "Impostazioni" e controlla periodo e nomi (i nomi si scrivono
      li solo finche non ci sono turni calcolati; dopo si cambiano nella pagina "Modifica i turni").
   b) Le richieste si scrivono nella tabella della pagina "Modifica i turni" (clic sulla cella, tasti con il
-     mouse sopra la cella, oppure clic sul nome per scrivere tutto il mese), poi Salva. Quelle del
+     mouse sopra la cella, oppure clic sul nome per scrivere tutto il mese): si salvano da sole. Quelle del
      coordinatore si scrivono nella pagina "Coordinatore". La prima volta, quando la tabella e ancora
      vuota, prima calcola i turni. Scrivi SOLO quello che decidi tu:
         F = ferie      104 = permesso legge 104      VMI = visita medica
@@ -97,7 +105,8 @@ MODIFICA I TURNI A MANO
   gruppo A, modifiche da salvare. I turni sono pillole colorate col colore della mansione. Prima del primo calcolo la tabella e vuota. Clic su una cella -> scegli M, P, S, MP,
   PS (lunga pomeriggio + sera), F, 104, VMI o vuota (FT solo nella pagina Coordinatore).
   Piu veloce: mouse sopra la cella e un tasto: M, P, S, L (lunga), F, V (visita), 1 (104),
-  Canc (vuota). Ctrl+Z annulla l'ultima modifica, Ctrl+S salva.
+  Canc (vuota). Ctrl+Z (o "Annulla l'ultima") annulla l'ultima modifica, anche se e gia salvata.
+  SI SALVA TUTTO DA SOLO: 2 secondi dopo l'ultima modifica, e comunque prima di un calcolo o di chiudere.
   A mano si puo mettere qualsiasi turno anche di domenica, nelle feste e nei giorni chiusi: il
   calcolo lo rispetta e non lo segna come errore.
   A ogni modifica il programma ricontrolla SUBITO tutte le regole: le celle fuori regola diventano
@@ -105,11 +114,11 @@ MODIFICA I TURNI A MANO
   dei problemi del mese. Le mansioni (colori) si aggiornano da sole. Il resto dei turni non cambia:
   non si ricalcola niente.
   Mouse sopra una cella rossa: a destra, in "Cella sotto il mouse", c'e il motivo.
-  Grassetto = scritto a mano; sottolineato con un puntino arancione = modifica non ancora salvata. "Annulla questa modifica" (nel menu della cella),
-  Ctrl+Z o "Annulla le modifiche" per tornare indietro.
+  Grassetto = scritto a mano; sottolineato con un puntino arancione = modifica non ancora salvata (dura 2 secondi).
+  Se una modifica rompe una regola si salva lo stesso: la cella resta rossa.
   Su una cella scritta a mano (grassetto) il menu ha anche "Togli la richiesta scritta a mano":
   il turno resta, ma al prossimo calcolo il programma puo cambiarlo.
-  "Salva": i turni vanno in Turni <anno>.xlsx (quello di prima resta in Turni <anno>_precedente.xlsx) e le
+  I turni vanno in Turni <anno>.xlsx (come era prima delle modifiche resta in Turni <anno>_precedente.xlsx) e le
   modifiche in Richieste.xlsx come turni scritti a mano, cosi restano anche quando ricalcoli.
   I mesi modificati si salvano anche nella cartella Mesi (Mesi\Turni <mese> <anno>.xlsx, rifatto
   se c'era gia). Una cella svuotata diventa R? (riposo se possibile). Se Turni <anno>.xlsx o
@@ -129,7 +138,7 @@ MODIFICA I TURNI A MANO
   Turni: M, P, S/notte, MP/lunga, PS, F/ferie, 104, VMI, R/riposo (cella vuota); FT solo per il
   coordinatore nella pagina Coordinatore. Sotto si vede in anteprima cosa verra messo e gli errori (in
   rosso, quelle parti non si usano). "Metti nella tabella" li inserisce come modifiche a mano:
-  controlla e premi Salva (Ctrl+Z le toglie tutte insieme).
+  si salvano da sole (Ctrl+Z le toglie tutte insieme).
   Per CAMBIARE IL NOME: clic destro sul nome -> "Cambia il nome di ..." (si salva subito; turni e
   richieste restano alla stessa persona; il calcolo dopo rifa tutti i mesi, perche i nomi sono
   cambiati).
@@ -155,7 +164,7 @@ ASSENZE IMPROVVISE E SCAMBI
     solo mese" con "Cambia il meno possibile").
   - "Scambia il turno di <nome> con...": chi quel giorno fa un turno diverso (o riposa); accanto c'e se
     lo scambio rompe regole. Scegliendolo i due turni si scambiano.
-  Ctrl+Z annulla tutta la sostituzione o tutto lo scambio in un colpo. Poi "Salva", come sempre.
+  Ctrl+Z annulla tutta la sostituzione o tutto lo scambio in un colpo.
 
 LOGO
   Se accanto a Turni.exe c'è un file logo.png (meglio con lo sfondo trasparente), il programma lo mostra in
@@ -176,9 +185,10 @@ CALENDARI PER IL TELEFONO
   come destinatario.
   Aprendo il file sul telefono i turni entrano nel calendario (Google Calendar, iPhone, Outlook). Dopo un ricalcolo rifai i calendari e rimandali: lo stesso giorno ha sempre lo stesso codice,
   quindi i calendari che lo supportano aggiornano il turno invece di duplicarlo (in Google Calendar,
-  se vedi doppioni, elimina prima il calendario vecchio).
+  se vedi doppioni, elimina prima il calendario vecchio). Se un giorno che aveva un turno diventa libero, nel file nuovo
+  c'è scritto "Riposo", cosi sul telefono non resta il turno vecchio (non cancellare la cartella Calendari).
   Di base i turni sono "tutto il giorno". Per avere gli orari aggiungi in config.json, per esempio:
-    "orari": {"M": "07:00-13:30", "P": "13:30-20:00", "S": "20:00-07:00", "MP": "07:00-20:00", "PS": "13:30-23:00"}
+    "orari": {"M": "07:15-12:45", "P": "12:45-18:15", "S": "18:15-23:45", "MP": "07:15-18:15", "PS": "12:45-23:45"}
 
 PAZIENTI PER TURNO
   Pagina "Gestione pazienti" (barra verde, sotto PAGINE; "Modifica i turni" torna ai turni). Per ogni giorno del mese: i pazienti di
@@ -187,12 +197,15 @@ PAZIENTI PER TURNO
   sono quelli che servono); in fondo i totali del mese. A destra il riepilogo: pazienti del mese e
   media al giorno, i turni dove mancano infermieri e quelli dove ce ne sono in piu. "Svuota il
   mese" cancella i pazienti scritti in quel mese. Si puo usare anche prima di calcolare i turni.
+  "Salva foglio" (in alto a destra in tutte le pagine; in "Modifica i turni" e come "Salva il mese")
+  salva il mese della pagina in un file Excel a parte, nella cartella Mesi, e lo apre: es. "Pazienti Gennaio
+  2027.xlsx" o "Coordinatore Gennaio 2027.xlsx", pronto da stampare o mandare.
   I pazienti si possono scrivere anche nella tabella dei turni:
   Nella pagina "Modifica i turni", a destra dei conteggi M P S, ci sono le colonne arancioni
   Paz M, Paz P e Paz S: scrivi quanti pazienti ci sono in quel turno e premi Invio (o Tab, o clicca
-  altrove). Il numero si salva subito in Pazienti.json, anche senza premere Salva; Esc rimette il
+  altrove). Il numero si salva subito in Pazienti.json, da solo; Esc rimette il
   numero di prima; cancellandolo torna il valore normale.
-  Infermieri che servono = pazienti diviso 4, arrotondato per eccesso: 17 pazienti = 5 infermieri,
+  Infermieri che servono = pazienti diviso 4 (o il numero scelto nelle Impostazioni), arrotondato per eccesso: 17 pazienti = 5 infermieri,
   13 = 4, 22 = 6; di notte 8 = 2. Al massimo 22 pazienti di mattina o di pomeriggio e 8 di notte.
   Paz S si scrive solo nei giorni delle notti (negli altri e grigio).
   Dove i pazienti non sono scritti valgono i numeri delle impostazioni (5 mattine, 5 pomeriggi,
@@ -217,7 +230,7 @@ IMPOSTAZIONI (si cambiano dalla finestra; sono salvate in config.json)
   "ore"                       ore di M, P, S, MP
   "mattine_al_giorno", "pomeriggi_al_giorno", "notti_al_giorno"
                               quanti turni servono ogni giorno (5, 5, 2) dove non sono scritti i pazienti
-  "pazienti_per_infermiere"   pazienti per infermiere (4): infermieri = pazienti / 4 per eccesso
+  "pazienti_per_infermiere"   pazienti per infermiere (4): infermieri = pazienti / questo numero, per eccesso
   "max_pazienti_turno", "max_pazienti_notte"
                               pazienti al massimo in un turno di mattina o pomeriggio (22) e di notte (8)
   "giorni_notte"              giorni con le notti, es. ["lun", "mer", "ven"]
@@ -237,9 +250,9 @@ AGGIORNAMENTI DEL PROGRAMMA
   L'aggiornamento cambia solo il programma (Turni.exe, cartella _internal, LEGGIMI.txt): impostazioni,
   richieste, turni e mesi salvati non vengono toccati. Il programma si chiude e si riapre da solo; se
   qualcosa va storto rimette la versione di prima (dettagli in %TEMP%\turni_aggiornamento.log).
-  Dopo l'aggiornamento nella cartella del programma resta SOLO il Turni.exe nuovo: la versione
-  vecchia e ogni altro file .exe della cartella vengono cancellati (se Windows li tiene bloccati,
-  li cancella Turni.exe al primo avvio).
+  Si installano solo le versioni firmate dall'autore: un file cambiato da altri viene rifiutato.
+  Dopo l'aggiornamento la versione vecchia di Turni viene cancellata (se Windows la tiene bloccata,
+  la cancella Turni.exe al primo avvio). Gli altri file e programmi della cartella non si toccano.
   Senza internet non succede niente: il programma funziona come sempre.
 
 ANNO NUOVO
@@ -266,6 +279,7 @@ REGOLE
   3. Notte (S) solo lunedi, mercoledi e venerdi: 2 persone.
   4. Dopo la notte il pomeriggio. Il gruppo B (e la jolly) dopo la notte fa il pomeriggio oppure
      riposa: cosi, con il gruppo A sempre in turno (regola 0), non serve un pomeriggio in piu.
+     Quello che scrivi a mano il giorno dopo la notte (turno, assenza o cella vuota) non viene segnato come errore.
   5. Mai lo stesso turno (M o P) in due giorni consecutivi.
   6. Al massimo 2 notti al mese a persona.
   7. Gruppo A sempre in turno: notti e 2 lunghe al mese e devono essere a settimane alterne
@@ -313,7 +327,7 @@ REGOLE
      nello stesso turno del sottogruppo che ha un assente.
      In Turni <anno>.xlsx la mansione e il colore della cella (libera = bianca); nel Riepilogo quante volte ciascuno.
      MANSIONE VIOLA: non e nel calcolo automatico. Si mette (o si toglie) a mano nella pagina "Modifica i
-     turni": clic sulla cella -> "Mansione viola" e poi Salva. Vale su qualsiasi cella dove la persona lavora;
+     turni": clic sulla cella -> "Mansione viola" (si salva da sola). Vale su qualsiasi cella dove la persona lavora;
      quel giorno quella persona esce dalla rotazione delle altre tre mansioni, che vanno agli altri.
      Il nome si sceglie dallo stesso menu ("Cambia il nome della mansione viola..."). Le celle viola restano
      anche dopo un nuovo calcolo (sono in Mansione_viola.json, accanto a Turni.exe).

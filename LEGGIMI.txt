@@ -333,8 +333,9 @@ REGOLE
      quel giorno quella persona esce dalla rotazione delle altre tre mansioni, che vanno agli altri.
      Il nome si sceglie dallo stesso menu ("Cambia il nome della mansione viola..."). Le celle viola restano
      anche dopo un nuovo calcolo (sono in Mansione_viola.json, accanto a Turni.exe).
-     I nomi (SALA 2, SALA 3, DEF + OSMOSI e quello della viola) compaiono solo nelle legende (pagina
-     "Modifica i turni", guida e Turni <anno>.xlsx); nei messaggi e nel Riepilogo la mansione si chiama col colore.
+     I nomi (SALA 2, SALA 3, DEF + OSMOSI e quello della viola) compaiono nelle legende (pagina
+     "Modifica i turni", guida e Turni <anno>.xlsx), in "Cella sotto il mouse" e nelle regole non rispettate;
+     nel Riepilogo la mansione si chiama col colore.
      I nomi delle mansioni si possono cambiare anche in config.json:
        "nomi_mansioni": {"BLU": "SALA 2", "VERDE": "SALA 3", "ARANCIONE": "DEF + OSMOSI", "VIOLA": "..."}
  17. Richieste SE POSSIBILE: M?, P?, S?, MP? (preferirebbe quel turno) e R? (preferirebbe il riposo).

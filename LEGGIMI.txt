@@ -324,7 +324,7 @@ REGOLE
      Il NOME si scrive a mano solo nella pagina Coordinatore (campo "Nome del coordinatore" -> "Salva il
      nome"): all'inizio e vuoto e finche e vuoto non c'e nessun coordinatore. Cambiando il nome i suoi
      turni e le sue richieste restano; lasciandolo vuoto il coordinatore si toglie. La scritta
-     "Coordinatore ..." in alto a sinistra e un'altra cosa (l'intestazione delle Impostazioni).
+     "Coordinatore ..." in alto a sinistra segue sempre questo nome.
      Pulsante COORDINATORE (a sinistra, in PAGINE, sotto "Gestione pazienti", sempre presente): apre la pagina dei turni
      solo della jolly, con accanto le coperture M, P, S di tutti e i pazienti. E la stessa tabella dei turni
      di tutti, quindi e sempre in sincronia: le modifiche fatte li cambiano le coperture, si annullano e si

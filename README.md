@@ -11,7 +11,7 @@ Gli aggiornamenti si fanno dal programma, con "Aggiorna programma": i tuoi file 
 
 ## Cosa fa
 
-- Legge da `Richieste.xlsx` ferie, permessi, turni obbligati e richieste "se possibile".
+- Ferie, permessi, turni obbligati e richieste "se possibile" si scrivono direttamente nella tabella del programma.
 - Calcola un mese alla volta e scrive `Turni <anno>.xlsx`: un foglio per mese, riepilogo annuale e avvisi.
 - Propone chi può sostituire un'assenza improvvisa e controlla gli scambi tra due persone.
 - Crea i calendari per il telefono e apre i messaggi per inviarli (email, Teams, WhatsApp).

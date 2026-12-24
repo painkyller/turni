@@ -2,8 +2,8 @@ TURNI
 =====
 Copyright (c) 2026 Vincenzo Giordano. Tutti i diritti riservati.
 Prova gratuita di 10 giorni per tutti. Poi per calcolare e modificare i turni serve un codice di
-attivazione da chiedere all'autore (strizzologiordano@gmail.com): gratuito per uso personale, con
-licenza a pagamento o permesso scritto per lavoro. Il codice si incolla in "Licenza e codice", nella
+attivazione a pagamento da chiedere all'autore (strizzologiordano@gmail.com), sia per uso personale
+sia per lavoro. Il codice si incolla in "Licenza e codice", nella
 barra a sinistra. Finita la prova, senza codice si vede e si salva solo il mese dopo quello della
 scadenza (es. scade il 15 gennaio: solo febbraio). I file già creati restano tuoi.
 Non si può vendere, ridistribuire o modificare senza il suo consenso. I turni calcolati vanno

@@ -75,6 +75,6 @@ Qui si trova solo il programma pronto all'uso: il codice sorgente non è pubblic
 
 ## Contatti
 
-Per un codice di attivazione, una licenza per la tua struttura o un permesso / For a code, a licence or permission: **painkyller2003@yahoo.it**
+Per un codice di attivazione, una licenza per la tua struttura o un permesso / For a code, a licence or permission: **strizzologiordano@gmail.com**
 
 I turni calcolati vanno sempre controllati da chi è responsabile del reparto.
